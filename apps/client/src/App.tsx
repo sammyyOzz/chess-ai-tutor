@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, KeyboardEvent } from 'react'
 import type { Message } from './types'
 import { sendChat } from './api'
 import "./App.css"
-import Chessboard from './components/chessboard'
+import { Chessboard } from './components/chessboard/'
 
 const INITIAL_MESSAGE: Message = {
   role: 'assistant',
