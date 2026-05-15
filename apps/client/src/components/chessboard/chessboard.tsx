@@ -1,8 +1,8 @@
 import { Chessboard as ReactChessboard } from "react-chessboard";
-import useChessGame from "./use-chess-game";
+import { useChess } from "../../context/chess-context";
 
 export function Chessboard() {
-  const { chessPosition, onPieceDrop } = useChessGame()
+  const { chessPosition, onPieceDrop } = useChess()
 
   return (
     <div style={{ width: "100%", maxWidth: "600px" }}>
