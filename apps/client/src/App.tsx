@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, KeyboardEvent } from 'react'
 import type { Message } from './types'
 import { sendChat } from './api'
-import './App.css'
+import "./App.css"
+import Chessboard from './components/chessboard'
 
 const INITIAL_MESSAGE: Message = {
   role: 'assistant',
@@ -13,6 +14,7 @@ function App() {
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -56,34 +58,55 @@ function App() {
         <h1>Chess Tutor</h1>
       </header>
 
-      <div className="chat-window">
-        {messages.map((msg, i) => (
-          <div key={i} className={`message ${msg.role}`}>
-            <div className="bubble">{msg.content}</div>
-          </div>
-        ))}
-        {loading && (
-          <div className="message assistant">
-            <div className="bubble typing">
-              <span /><span /><span />
-            </div>
-          </div>
-        )}
-        <div ref={bottomRef} />
-      </div>
+      <div className="main-content">
+        <div className="board-section">
+          <Chessboard />
+        </div>
 
-      <div className="input-row">
-        <textarea
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Ask your chess tutor…"
-          rows={1}
-          disabled={loading}
-        />
-        <button onClick={sendMessage} disabled={loading || !input.trim()}>
-          Send
-        </button>
+        <div className={`sidebar ${sidebarOpen ? 'open' : 'closed'}`}>
+          <button 
+            className="sidebar-toggle" 
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+          >
+            {sidebarOpen ? '→' : '←'}
+          </button>
+
+          {sidebarOpen && (
+            <>
+              <div className="chat-window">
+                {messages.map((msg, idx) => (
+                  <div key={idx} className={`message ${msg.role}`}>
+                    <div className="bubble">{msg.content}</div>
+                  </div>
+                ))}
+
+                {loading && (
+                  <div className="message assistant">
+                    <div className="bubble typing">
+                      <span /><span /><span />
+                    </div>
+                  </div>
+                )}
+                <div ref={bottomRef} />
+              </div>
+
+              <div className="input-row">
+                <textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Ask your chess tutor…"
+                  rows={1}
+                  disabled={loading}
+                />
+                <button onClick={sendMessage} disabled={loading || !input.trim()}>
+                  Send
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )
