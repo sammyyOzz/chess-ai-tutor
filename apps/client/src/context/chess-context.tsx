@@ -2,7 +2,7 @@ import { createContext, useContext, useRef, useState, ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
 import type { Message } from '../types'
-import { sendChat } from '../api'
+import { sendChat, testServer } from '../api'
 
 interface ChessContextType {
   // Chess game state
@@ -97,8 +97,9 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setLoading(true)
 
     try {
-      const response = await sendChat(updatedMessages)
-      setMessages([...updatedMessages, { role: 'assistant', content: response }])
+      const response = await testServer(text)
+      console.log("Chat response:", response)
+      // setMessages([...updatedMessages, { role: 'assistant', content: response }])
     } catch {
       setMessages([
         ...updatedMessages,
