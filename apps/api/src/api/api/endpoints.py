@@ -1,6 +1,7 @@
 from fastapi import Request, APIRouter
-from api.api.models import TextChatRequest, ChatResponse
+from api.api.models import TextChatRequest, AudioChatRequest, ChatResponse
 from api.agents.graph import run_move_agent
+from api.agents.utils.transcribe import transcribe_audio
 
 import logging
 
@@ -34,6 +35,22 @@ def text_chat(request: Request, payload: TextChatRequest) -> ChatResponse:
     result_type=result["result_type"]
   )
 
+
+@agent_router.post("/audio-chat")
+def audio_chat(request: Request, payload: AudioChatRequest) -> ChatResponse:
+
+  transcription = transcribe_audio(payload.user_command)
+  logger.info(f"Transcription result: {transcription}")
+
+  result = run_move_agent(
+    user_command=transcription, 
+    game_state_fen=payload.game_state_fen
+  )
+
+  return ChatResponse(
+    answer=result["answer"],
+    result_type=result["result_type"]
+  )
 
 
 api_router = APIRouter()

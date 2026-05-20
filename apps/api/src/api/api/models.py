@@ -9,6 +9,10 @@ class TextChatRequest(BaseModel):
   user_command: str = Field(..., description="The move request made by the user.")
   game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
 
+class AudioChatRequest(BaseModel):
+  user_command: bytes = Field(..., description="The move request made by the user in audio format.")
+  game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
+
 class ChatResponse(BaseModel):
   answer: str = Field(..., description="The updated FEN string after making the move.")
   result_type: str = Field(..., description="The type of result, either 'fen', 'text', or 'error'.")
