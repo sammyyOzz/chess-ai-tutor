@@ -1,7 +1,13 @@
 from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Annotated
 from operator import add
+from langgraph.graph import StateGraph, START, END
+from langgraph.prebuilt import ToolNode
+from api.agents.tools import update_fen
+from api.agents.utils.utils import get_tool_descriptions
+from api.agents.agents import move_agent
 
+import json
 
 class ToolCall(BaseModel):
   name: str
@@ -17,17 +23,76 @@ class State(BaseModel):
   messages: Annotated[List[Any], add] = []
   move_agent: AgentProperties = Field(default_factory=AgentProperties)
   answer: str = ""
+  result_type: str = ""
 
 
-def run_agent(transcript: str) -> dict:
+# ===== Edges =====
+
+def move_agent_tool_edge(state) -> str:
+  """Decide whether to continue or end"""
+
+  if state.move_agent.final_answer:
+    return "end"
+  elif state.move_agent.iteration > 2:
+    return "end"
+  elif len(state.move_agent.tool_calls) > 0:
+    return "tools"
+  else:
+    return "end"
+
+
+# ===== Workflow =====
+
+workflow = StateGraph(State)
+
+move_agent_tools = [update_fen]
+move_agent_tool_node = ToolNode(move_agent_tools)
+move_agent_tool_descriptions = get_tool_descriptions(move_agent_tools)
+
+workflow.add_node("move_agent", move_agent)
+workflow.add_node("move_agent_tool_node", move_agent_tool_node)
+
+workflow.add_edge(START, "move_agent")
+
+workflow.add_conditional_edges(
+  "move_agent",
+  move_agent_tool_edge,
+  {
+    "tools": "move_agent_tool_node",
+    "end": END
+  },
+)
+
+workflow.add_edge("move_agent_tool_node", "move_agent")
+
+graph = workflow.compile()
+
+
+def run_move_agent(user_command: str, game_state_fen: str) -> dict:
+
+  content = {
+    "user_command": user_command,
+    "fen": game_state_fen
+  }
+
+  content_as_string = json.dumps(content)
+
   initial_state = {
-    "messages": [{"role": "user", "content": transcript}],
+    "messages": [{
+      "role": "user", 
+      "content": f"{content_as_string}"
+    }],
     "move_agent": {
       "iteration": 0,
       "final_answer": False,
-      # "available_tools": ,
+      "available_tools": move_agent_tool_descriptions,
       "tool_calls": []   
     },
   }
 
-  return {}
+  result = graph.invoke(initial_state)
+  
+  return {
+    "answer": result.get("answer", ""),
+    "result_type": result.get("result_type", "")
+  }

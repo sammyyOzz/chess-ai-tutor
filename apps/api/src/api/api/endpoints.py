@@ -1,11 +1,13 @@
 from fastapi import Request, APIRouter
+from api.api.models import TextChatRequest, ChatResponse
+from api.agents.graph import run_move_agent
 
 import logging
 
 
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  level=logging.INFO,
+  format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -17,6 +19,21 @@ agent_router = APIRouter()
 def test_endpoint(request: Request, payload: dict) -> dict:
 
   return {"message": f"Test endpoint is working, returns input: {payload.get('data')}"}
+
+
+@agent_router.post("/text-chat")
+def text_chat(request: Request, payload: TextChatRequest) -> ChatResponse:
+
+  result = run_move_agent(
+    user_command=payload.user_command, 
+    game_state_fen=payload.game_state_fen
+  )
+
+  return ChatResponse(
+    answer=result["answer"],
+    result_type=result["result_type"]
+  )
+
 
 
 api_router = APIRouter()

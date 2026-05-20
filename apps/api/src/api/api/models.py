@@ -1,0 +1,14 @@
+from pydantic import BaseModel, Field
+
+
+class ToolCall(BaseModel):
+  name: str
+  arguments: dict
+
+class TextChatRequest(BaseModel):
+  user_command: str = Field(..., description="The move request made by the user.")
+  game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
+
+class ChatResponse(BaseModel):
+  answer: str = Field(..., description="The updated FEN string after making the move.")
+  result_type: str = Field(..., description="The result of the move, either 'success' or 'error'.")
