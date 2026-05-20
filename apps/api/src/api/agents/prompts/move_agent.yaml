@@ -18,6 +18,9 @@ prompts:
     }
 
     The user_command is the move that the user wants to make, and the fen is the current state of the chessboard in Forsyth-Edwards Notation.
+    The user_command can be in various formats, such as "knight to c3", "move knight from b1 to c3", "Nc3", "capture opponent pawn" etc. 
+    Your task is to interpret the user_command and determine the correct move to make on the chessboard.
+    If there are multiple outcomes possible from the user_command, you should execute the first one that is legal in the current position. For example, if the user_command is "capture opponent pawn" and there are multiple pawns that can be captured, you should capture the first one that is legal according to the chess rules.
 
     <Available tools>
     {{ available_tools | tojson }}
@@ -68,5 +71,6 @@ prompts:
     * answer: The updated FEN string after making the move.
      (This is the main output that will be used to update the chessboard state. It should reflect the new position after the move is made.)
     * result_type: The type of result, either 'fen', 'text', or 'error'. 
-     (This indicates the nature of the answer. 'fen' means the answer is a FEN string representing the chessboard state, 'text' means the answer is a textual response, and 'error' means there was an issue processing the move.)
+     (This indicates the nature of the answer. 'fen' means the answer is a FEN string representing the chessboard state, 
+     'text' means the answer is a textual response, and 'error' means there was an issue processing the move.)
     * final_answer: True if you have all the information needed to provide a complete answer, False otherwise.

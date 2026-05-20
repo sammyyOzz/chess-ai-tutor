@@ -109,7 +109,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         game.load(response.answer)
         setTimeout(makeRandomMove, 500)
       }
-      setMessages([...updatedMessages, { role: 'assistant', content: game.ascii(), type: response.result_type }])
+      const content = response.result_type === 'fen' ? game.ascii() : response.answer
+      setMessages([...updatedMessages, { role: 'assistant', content, type: response.result_type }])
     } catch {
       setMessages([
         ...updatedMessages,
