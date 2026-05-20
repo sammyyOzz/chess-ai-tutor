@@ -11,7 +11,7 @@ import instructor
 
 class MoveAgentResponse(BaseModel):
   answer: str = Field(description="The updated FEN string after making the move.")
-  result_type: str = Field(description="The result of the move, either 'success' or 'error' ")
+  result_type: str = Field(description="The type of result, either 'fen', 'text', or 'error'.")
   final_answer: bool = False
   tool_calls: List[ToolCall] = []
 

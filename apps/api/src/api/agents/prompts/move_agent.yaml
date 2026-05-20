@@ -67,5 +67,6 @@ prompts:
 
     * answer: The updated FEN string after making the move.
      (This is the main output that will be used to update the chessboard state. It should reflect the new position after the move is made.)
-    * result_type: The result of the move, either "success" or "error".
+    * result_type: The type of result, either 'fen', 'text', or 'error'. 
+     (This indicates the nature of the answer. 'fen' means the answer is a FEN string representing the chessboard state, 'text' means the answer is a textual response, and 'error' means there was an issue processing the move.)
     * final_answer: True if you have all the information needed to provide a complete answer, False otherwise.

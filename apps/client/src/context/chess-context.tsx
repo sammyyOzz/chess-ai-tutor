@@ -2,7 +2,7 @@ import { createContext, useContext, useRef, useState, ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
 import type { Message } from '../types'
-import { sendChat, testServer } from '../api'
+import { sendChat } from '../api'
 
 interface ChessContextType {
   // Chess game state
@@ -33,6 +33,7 @@ const INITIAL_MESSAGE: Message = {
 export function ChessProvider({ children }: { children: ReactNode }) {
   const chessGameRef = useRef(new Chess())
   const game = chessGameRef.current
+  console.log("ascii", game.ascii())
   
   const [chessPosition, setChessPosition] = useState(game.fen())
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE])
@@ -97,9 +98,18 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setLoading(true)
 
     try {
-      const response = await testServer(text)
+      const response = await sendChat({
+        user_command: text,
+        game_state_fen: chessPosition,
+      })
       console.log("Chat response:", response)
-      // setMessages([...updatedMessages, { role: 'assistant', content: response }])
+
+      if (response.result_type === 'fen') {
+        setChessPosition(response.answer)
+        game.load(response.answer)
+        setTimeout(makeRandomMove, 500)
+      }
+      setMessages([...updatedMessages, { role: 'assistant', content: game.ascii(), type: response.result_type }])
     } catch {
       setMessages([
         ...updatedMessages,
