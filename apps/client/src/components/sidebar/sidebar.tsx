@@ -3,9 +3,12 @@ import { useChess } from "../../context/chess-context";
 import "./sidebar.css";
 
 export function Sidebar() {
-  const { messages, loading, sendMessage, sidebarOpen, setSidebarOpen } =
+  const { messages, loading, sendMessage, sendAudioMessage, sidebarOpen, setSidebarOpen } =
     useChess();
   const [input, setInput] = useState("");
+  const [isRecording, setIsRecording] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -24,6 +27,42 @@ export function Sidebar() {
       handleSendMessage();
     }
   };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const mediaRecorder = new MediaRecorder(stream)
+      mediaRecorderRef.current = mediaRecorder
+      audioChunksRef.current = []
+
+      mediaRecorder.ondataavailable = (e: BlobEvent) => {
+        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data)
+      }
+
+      mediaRecorder.onstop = async () => {
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' })
+        try {
+          await sendAudioMessage(blob)
+        } catch (err) {
+          console.error('Error sending audio message', err)
+        }
+        stream.getTracks().forEach((t) => t.stop())
+      }
+
+      mediaRecorder.start()
+      setIsRecording(true)
+    } catch (err) {
+      console.error('Microphone error', err)
+      alert('Could not access microphone.')
+    }
+  }
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop()
+      setIsRecording(false)
+    }
+  }
 
   return (
     <div className={`sidebar ${sidebarOpen ? "open" : "closed"}`}>
@@ -71,11 +110,19 @@ export function Sidebar() {
               onKeyDown={handleKeyDown}
               placeholder="Ask your chess tutor…"
               rows={1}
-              disabled={loading}
+              disabled={loading || isRecording}
             />
             <button
+              onClick={isRecording ? stopRecording : startRecording}
+              disabled={loading}
+              className={isRecording ? 'recording' : ''}
+              title={isRecording ? 'Stop recording' : 'Record audio'}
+            >
+              {isRecording ? '⏹' : '🎤'}
+            </button>
+            <button
               onClick={handleSendMessage}
-              disabled={loading || !input.trim()}
+              disabled={loading || !input.trim() || isRecording}
             >
               Send
             </button>

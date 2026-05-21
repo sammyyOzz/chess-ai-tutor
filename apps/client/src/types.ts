@@ -14,4 +14,5 @@ export interface ChatRequest {
 export interface ChatResponse {
   answer: string;
   result_type: "fen" | "text" | "error";
+  transcription?: string;
 }

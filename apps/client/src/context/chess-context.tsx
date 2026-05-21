@@ -2,13 +2,13 @@ import { createContext, useContext, useRef, useState, ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
 import type { Message } from '../types'
-import { sendChat } from '../api'
+import { sendChat, sendAudioChat } from '../api'
 
 interface ChessContextType {
   // Chess game state
   chessPosition: string
   game: Chess
-  onPieceDrop: (sourceSquare: Square, targetSquare: Square, piece: Piece) => boolean
+  onPieceDrop: (sourceSquare: Square, targetSquare: Square, _piece: Piece) => boolean
   makeMove: (from: string, to: string, promotion?: string) => boolean
   resetGame: () => void
   
@@ -16,6 +16,7 @@ interface ChessContextType {
   messages: Message[]
   loading: boolean
   sendMessage: (content: string) => Promise<void>
+  sendAudioMessage: (audioBlob: Blob) => Promise<void>
   
   // UI state
   sidebarOpen: boolean
@@ -52,7 +53,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setChessPosition(game.fen())
   }
 
-  const onPieceDrop = (sourceSquare: Square, targetSquare: Square, piece: Piece): boolean => {
+  const onPieceDrop = (sourceSquare: Square, targetSquare: Square, _piece: Piece): boolean => {
     if (!targetSquare) {
       return false
     }
@@ -110,11 +111,49 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         setTimeout(makeRandomMove, 500)
       }
       const content = response.result_type === 'fen' ? game.ascii() : response.answer
-      setMessages([...updatedMessages, { role: 'assistant', content, type: response.result_type }])
+      const assistantMessage: Message = { role: 'assistant', content, type: response.result_type as Message['type'] }
+      setMessages([...updatedMessages, assistantMessage])
     } catch {
+      const errMsg: Message = { role: 'assistant', content: '⚠️ Something went wrong. Please try again.' }
       setMessages([
         ...updatedMessages,
-        { role: 'assistant', content: '⚠️ Something went wrong. Please try again.' },
+        errMsg,
+      ])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const sendAudioMessage = async (audioBlob: Blob) => {
+    if (loading) return
+
+    setLoading(true)
+
+    // Optimistically show a placeholder while processing
+    try {
+      const response = await sendAudioChat(audioBlob, chessPosition)
+
+      // Add transcription (if present) as the user's message
+      const transcription = response.transcription || ''
+      const updatedMessages = transcription
+        ? [...messages, { role: 'user', content: transcription } as Message]
+        : messages
+      setMessages(updatedMessages)
+
+      if (response.result_type === 'fen') {
+        setChessPosition(response.answer)
+        game.load(response.answer)
+        setTimeout(makeRandomMove, 500)
+      }
+
+      const content = response.result_type === 'fen' ? game.ascii() : response.answer
+      const assistantMessage: Message = { role: 'assistant', content, type: response.result_type as Message['type'] }
+      setMessages([...updatedMessages, assistantMessage])
+    } catch (error) {
+      const errMsg: Message = { role: 'assistant', content: '⚠️ Audio processing failed. Please try again.' }
+      setMessages([
+        ...messages,
+        errMsg,
       ])
     } finally {
       setLoading(false)
@@ -132,6 +171,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         messages,
         loading,
         sendMessage,
+        sendAudioMessage,
         sidebarOpen,
         setSidebarOpen,
       }}
