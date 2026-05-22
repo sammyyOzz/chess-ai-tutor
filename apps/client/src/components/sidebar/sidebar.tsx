@@ -1,4 +1,4 @@
-import { useRef, useEffect, KeyboardEvent, useState } from "react";
+import { useRef, useEffect, KeyboardEvent as ReactKeyboardEvent, useState } from "react";
 import { useChess } from "../../context/chess-context";
 import "./sidebar.css";
 
@@ -9,6 +9,8 @@ export function Sidebar() {
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<BlobPart[]>([]);
+  const shouldSendRef = useRef(true);
+  const recordingStartedBySpaceRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -21,14 +23,64 @@ export function Sidebar() {
     setInput("");
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSendMessage();
     }
   };
 
-  const startRecording = async () => {
+  useEffect(() => {
+    const isTyping = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      return (
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.isContentEditable
+      );
+    };
+
+    const handleWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.code === "Escape" && isRecording) {
+        e.preventDefault();
+        cancelRecording();
+        return;
+      }
+
+      if (
+        e.code !== "Space" ||
+        e.repeat ||
+        loading ||
+        isRecording ||
+        isTyping(e.target)
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+      startRecording("hold");
+    };
+
+    const handleWindowKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || !recordingStartedBySpaceRef.current) return;
+      e.preventDefault();
+      if (isRecording) {
+        stopRecording();
+      }
+      recordingStartedBySpaceRef.current = false;
+    };
+
+    window.addEventListener("keydown", handleWindowKeyDown);
+    window.addEventListener("keyup", handleWindowKeyUp);
+
+    return () => {
+      window.removeEventListener("keydown", handleWindowKeyDown);
+      window.removeEventListener("keyup", handleWindowKeyUp);
+    };
+  }, [isRecording, loading]);
+
+  const startRecording = async (mode: "manual" | "hold" = "manual") => {
+    if (loading || isRecording) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const mediaRecorder = new MediaRecorder(stream)
@@ -39,12 +91,17 @@ export function Sidebar() {
         if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data)
       }
 
+      shouldSendRef.current = true;
+      recordingStartedBySpaceRef.current = mode === "hold";
+
       mediaRecorder.onstop = async () => {
-        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' })
-        try {
-          await sendAudioMessage(blob)
-        } catch (err) {
-          console.error('Error sending audio message', err)
+        if (shouldSendRef.current) {
+          const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' })
+          try {
+            await sendAudioMessage(blob)
+          } catch (err) {
+            console.error('Error sending audio message', err)
+          }
         }
         stream.getTracks().forEach((t) => t.stop())
       }
@@ -59,8 +116,19 @@ export function Sidebar() {
 
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop()
-      setIsRecording(false)
+      shouldSendRef.current = true;
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      recordingStartedBySpaceRef.current = false;
+    }
+  }
+
+  const cancelRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      shouldSendRef.current = false;
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      recordingStartedBySpaceRef.current = false;
     }
   }
 
@@ -113,13 +181,31 @@ export function Sidebar() {
               disabled={loading || isRecording}
             />
             <button
-              onClick={isRecording ? stopRecording : startRecording}
+              onClick={isRecording
+                ? recordingStartedBySpaceRef.current
+                  ? cancelRecording
+                  : stopRecording
+                : () => startRecording('manual')}
               disabled={loading}
               className={isRecording ? 'recording' : ''}
-              title={isRecording ? 'Stop recording' : 'Record audio'}
+              title={isRecording
+                ? recordingStartedBySpaceRef.current
+                  ? 'Cancel recording'
+                  : 'Stop and send recording'
+                : 'Record audio'}
             >
               {isRecording ? '⏹' : '🎤'}
             </button>
+            {isRecording && (
+              <button
+                onClick={cancelRecording}
+                disabled={loading}
+                className="cancel"
+                title="Cancel recording"
+              >
+                ✖
+              </button>
+            )}
             <button
               onClick={handleSendMessage}
               disabled={loading || !input.trim() || isRecording}

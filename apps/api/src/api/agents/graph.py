@@ -3,8 +3,9 @@ from typing import List, Dict, Any, Annotated
 from operator import add
 from langgraph.graph import StateGraph, START, END
 from langgraph.prebuilt import ToolNode
-from api.agents.tools import update_fen
+from api.agents.tools import update_fen, get_legal_moves
 from api.agents.utils.utils import get_tool_descriptions
+from api.agents.utils.chess import fen_to_piece_map
 from api.agents.agents import move_agent
 
 import json
@@ -45,7 +46,7 @@ def move_agent_tool_edge(state) -> str:
 
 workflow = StateGraph(State)
 
-move_agent_tools = [update_fen]
+move_agent_tools = [update_fen, get_legal_moves]
 move_agent_tool_node = ToolNode(move_agent_tools)
 move_agent_tool_descriptions = get_tool_descriptions(move_agent_tools)
 
@@ -72,7 +73,8 @@ def run_move_agent(user_command: str, game_state_fen: str) -> dict:
 
   content = {
     "user_command": user_command,
-    "fen": game_state_fen
+    "fen": game_state_fen,
+    "piece_map": fen_to_piece_map(game_state_fen)
   }
 
   content_as_string = json.dumps(content)

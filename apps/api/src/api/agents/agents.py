@@ -33,10 +33,10 @@ def move_agent(state) -> dict:
   client = instructor.from_openai(OpenAI())
 
   response, raw_response = client.chat.completions.create_with_completion(
-    model="gpt-4.1",
+    model="gpt-4.1-mini",
     response_model=MoveAgentResponse,
     messages=[{"role": "system", "content": prompt}, *conversation],
-    temperature=0.5,
+    temperature=0,
   )
 
   ai_message = format_ai_message(response)

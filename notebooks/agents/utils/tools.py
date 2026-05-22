@@ -29,3 +29,21 @@ def update_fen(fen: str, from_square: str, to_square: str, promotion: str | None
   board.push(move)
   
   return board.fen()
+
+
+def get_legal_moves(fen: str) -> dict:
+  """Get all legal moves for the current board position. Use this to verify a move is legal before calling update_fen, or when the user's command is ambiguous and you need to check what moves are available for a specific piece."""
+
+  board = chess.Board(fen)
+  
+  legal_moves = []
+
+  for move in board.legal_moves:
+    legal_moves.append({
+      "uci": move.uci(),
+      "from_square": chess.square_name(move.from_square),
+      "to_square": chess.square_name(move.to_square),
+      "piece": board.piece_at(move.from_square).symbol(),
+    })
+  
+  return {"legal_moves": legal_moves, "total": len(legal_moves)}

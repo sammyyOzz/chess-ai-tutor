@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState, ReactNode } from 'react'
-import { Chess } from 'chess.js'
+import { Chess, validateFen } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
 import type { Message } from '../types'
 import { sendChat, sendAudioChat } from '../api'
@@ -34,7 +34,6 @@ const INITIAL_MESSAGE: Message = {
 export function ChessProvider({ children }: { children: ReactNode }) {
   const chessGameRef = useRef(new Chess())
   const game = chessGameRef.current
-  console.log("ascii", game.ascii())
   
   const [chessPosition, setChessPosition] = useState(game.fen())
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE])
@@ -89,6 +88,20 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setChessPosition(game.fen())
   }
 
+  const validateResponse = (response: any) => {
+    if (response.result_type === 'fen' && !validateFen(response.answer).ok) {
+      throw new Error('Invalid FEN received from server')
+    }
+
+    if (response.result_type !== "fen" && validateFen(response.answer).ok) {
+      throw new Error('Expected a non-FEN response but received a valid FEN')
+    }
+
+    if (!response.answer) {
+      throw new Error('Response is missing an answer field')
+    }
+  }
+
   const sendMessage = async (content: string) => {
     const text = content.trim()
     if (!text || loading) return
@@ -104,6 +117,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         game_state_fen: chessPosition,
       })
       console.log("Chat response:", response)
+
+      validateResponse(response)
 
       if (response.result_type === 'fen') {
         setChessPosition(response.answer)
@@ -139,6 +154,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         ? [...messages, { role: 'user', content: transcription } as Message]
         : messages
       setMessages(updatedMessages)
+
+      validateResponse(response)
 
       if (response.result_type === 'fen') {
         setChessPosition(response.answer)
