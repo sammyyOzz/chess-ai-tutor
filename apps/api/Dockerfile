@@ -14,6 +14,9 @@ ENV UV_COMPILE_BYTECODE=1
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package api
 
+# Install system dependencies
+RUN apt-get update && apt-get install -y stockfish
+
 # Enable bytecode compilation and Python optimization
 ENV PYTHONOPTIMIZE=1
 ENV PYTHONUNBUFFERED=1
