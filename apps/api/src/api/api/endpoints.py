@@ -16,24 +16,18 @@ logger = logging.getLogger(__name__)
 agent_router = APIRouter()
 
 
-@agent_router.post("/test")
-def test_endpoint(request: Request, payload: dict) -> dict:
-
-  return {"message": f"Test endpoint is working, returns input: {payload.get('data')}"}
-
-
 @agent_router.post("/text-chat")
 def text_chat(request: Request, payload: TextChatRequest) -> ChatResponse:
 
   result = run_agents(
-    user_command=payload.user_command, 
+    query=payload.query, 
     game_state_fen=payload.game_state_fen
   )
 
   return ChatResponse(
-    move_answer=result["move_answer"],
-    tutor_answer=result["tutor_answer"],
-    result_type=result["result_type"]
+    move_answer=result.get("move_answer", ""),
+    tutor_answer=result.get("tutor_answer", ""),
+    answer=result.get("answer", "")
   )
 
 
@@ -51,14 +45,14 @@ async def audio_chat(
     print("======================================================================================")
 
     result = run_agents(
-      user_command=transcription,
+      query=transcription,
       game_state_fen=game_state_fen
     )
 
     return ChatResponse(
-      move_answer=result["move_answer"],
-      tutor_answer=result["tutor_answer"],
-      result_type=result["result_type"],
+      move_answer=result.get("move_answer", ""),
+      tutor_answer=result.get("tutor_answer", ""),
+      answer=result.get("answer", ""),
       transcription=transcription
     )
 

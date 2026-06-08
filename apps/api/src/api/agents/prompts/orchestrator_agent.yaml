@@ -51,3 +51,19 @@ prompts:
     - The final answer to the user query should be a comprehensive answer that explains the actions that were performed to answer the query.
     - Never set final_answer to true if the plan is not complete.
     - You should output the next_agent field as well as the plan field.
+  
+
+    OUTPUT FORMAT
+
+    Return:
+
+    - answer
+      Successful:
+        A comprehensive answer to the user's query that explains the actions that were performed to answer the query.
+
+      Failed:
+        concise error message
+
+    - final_answer
+      - True
+      - False

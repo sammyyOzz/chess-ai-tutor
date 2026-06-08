@@ -38,8 +38,7 @@ class State(BaseModel):
   orchestrator_agent: OrchestratorAgentProperties = Field(default_factory=OrchestratorAgentProperties)
   move_answer: str = ""     # FEN from move agent
   tutor_answer: str = ""    # explanation from tutor agent
-  result_type: str = ""     # "fen", "text", "fen_and_text", "error"
-
+  answer: str = ""          # final answer from orchestrator (either move, explanation, or both)
 
 # ===== Edges =====
 
@@ -152,10 +151,10 @@ workflow.add_edge("inject_agent_result", "orchestrator_agent")   # ← new
 graph = workflow.compile()
 
 
-def run_agents(user_command: str, game_state_fen: str) -> dict:
+def run_agents(query: str, game_state_fen: str) -> dict:
 
   content = {
-    "user_command": user_command,
+    "query": query,
     "fen": game_state_fen,
     "piece_map": fen_to_piece_map(game_state_fen)
   }
@@ -187,7 +186,6 @@ def run_agents(user_command: str, game_state_fen: str) -> dict:
     },
     "move_answer": "",
     "tutor_answer": "",
-    "result_type": "",
   }
 
   result = graph.invoke(initial_state)
@@ -195,5 +193,5 @@ def run_agents(user_command: str, game_state_fen: str) -> dict:
   return {
     "move_answer": result.get("move_answer", ""),
     "tutor_answer": result.get("tutor_answer", ""),
-    "result_type": result.get("result_type", "")
+    "answer": result.get("answer", "")
   }

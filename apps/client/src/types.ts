@@ -3,16 +3,16 @@ export type Role = 'user' | 'assistant'
 export interface Message {
   role: Role;
   content: string;
-  type?: 'text' | 'fen' | 'error';
 }
 
 export interface ChatRequest {
-  user_command: string,
+  query: string,
   game_state_fen: string
 }
 
 export interface ChatResponse {
+  move_answer: string;
+  tutor_answer: string;
   answer: string;
-  result_type: "fen" | "text" | "error";
   transcription?: string;
 }

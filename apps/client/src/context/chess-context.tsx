@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef, useState, ReactNode } from 'react'
 import { Chess, validateFen } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
-import type { Message } from '../types'
+import type { ChatResponse, Message } from '../types'
 import { sendChat, sendAudioChat } from '../api'
 
 interface ChessContextType {
@@ -28,6 +28,7 @@ const ChessContext = createContext<ChessContextType | undefined>(undefined)
 const INITIAL_MESSAGE: Message = {
   role: 'assistant',
   content:
+    // `The board position is <span class="fen-info">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</span>`
     "Hello! I'm your chess tutor. Ask me anything — openings, tactics, endgames, or strategy. How can I help you improve your game today?",
 }
 
@@ -88,13 +89,15 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setChessPosition(game.fen())
   }
 
-  const validateResponse = (response: any) => {
-    if (response.result_type === 'fen' && !validateFen(response.answer).ok) {
-      throw new Error('Invalid FEN received from server')
-    }
+// Helper to check if a string is a valid FEN
+  const isFenString = (str: string): boolean => {
+    if (!str || str.length < 20) return false
+    return validateFen(str).ok
+  }
 
-    if (response.result_type !== "fen" && validateFen(response.answer).ok) {
-      throw new Error('Expected a non-FEN response but received a valid FEN')
+  const validateResponse = (response: ChatResponse) => {
+    if (response.move_answer.length > 0 && !validateFen(response.move_answer).ok) {
+      throw new Error('Invalid FEN received from server')
     }
 
     if (!response.answer) {
@@ -113,20 +116,24 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
     try {
       const response = await sendChat({
-        user_command: text,
+        query: text,
         game_state_fen: chessPosition,
       })
       console.log("Chat response:", response)
 
       validateResponse(response)
 
-      if (response.result_type === 'fen') {
-        setChessPosition(response.answer)
-        game.load(response.answer)
+      if (response.move_answer.length > 0) {
+        setChessPosition(response.move_answer)
+        game.load(response.move_answer)
         setTimeout(makeRandomMove, 500)
       }
-      const content = response.result_type === 'fen' ? game.ascii() : response.answer
-      const assistantMessage: Message = { role: 'assistant', content, type: response.result_type as Message['type'] }
+      // Build content: if answer is a FEN, render it nicely on a separate line
+      const answerIsFen = isFenString(response.answer)
+      const content = answerIsFen
+        ? `${response.answer}\n\n${game.ascii()}`
+        : response.answer
+      const assistantMessage: Message = { role: 'assistant', content }
       setMessages([...updatedMessages, assistantMessage])
     } catch {
       const errMsg: Message = { role: 'assistant', content: '⚠️ Something went wrong. Please try again.' }
@@ -157,14 +164,18 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
       validateResponse(response)
 
-      if (response.result_type === 'fen') {
-        setChessPosition(response.answer)
-        game.load(response.answer)
+      if (response.move_answer.length > 0) {
+        setChessPosition(response.move_answer)
+        game.load(response.move_answer)
         setTimeout(makeRandomMove, 500)
       }
 
-      const content = response.result_type === 'fen' ? game.ascii() : response.answer
-      const assistantMessage: Message = { role: 'assistant', content, type: response.result_type as Message['type'] }
+      // Build content: if answer is a FEN, render it nicely on a separate line
+      const answerIsFen = isFenString(response.answer)
+      const content = answerIsFen
+        ? `${response.answer}\n\n${game.ascii()}`
+        : response.answer
+      const assistantMessage: Message = { role: 'assistant', content }
       setMessages([...updatedMessages, assistantMessage])
     } catch (error) {
       const errMsg: Message = { role: 'assistant', content: '⚠️ Audio processing failed. Please try again.' }

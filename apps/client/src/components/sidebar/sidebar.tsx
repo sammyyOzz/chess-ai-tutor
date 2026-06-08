@@ -148,13 +148,14 @@ export function Sidebar() {
             {messages.map((msg, idx) => (
               <div key={idx} className={`message ${msg.role}`}>
                 <div className="bubble">
-                  {msg.type === "fen" ? (
+                  {msg.content}
+                  {/* {msg.type === "fen" ? (
                     <pre style={{ fontFamily: "monospace", lineHeight: "1.4" }}>
                       {msg.content}
                     </pre>
                   ) : (
                     msg.content
-                  )}
+                  )} */}
                 </div>
               </div>
             ))}
