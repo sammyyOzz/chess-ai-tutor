@@ -1,4 +1,6 @@
 import chess
+from stockfish import Stockfish
+import os
 
 
 def update_fen(fen: str, from_square: str, to_square: str, promotion: str | None = None) -> str:
@@ -62,3 +64,24 @@ def get_legal_moves(fen: str) -> dict:
       })
     
     return {"legal_moves": legal_moves, "total": len(legal_moves)}
+
+
+def get_best_move(fen: str) -> dict:
+  """Get the best move for the current board position using Stockfish. Returns the best move in UCI format, the evaluation of the position, and the top 3 moves with their evaluations."""
+
+  stockfish = Stockfish(path=os.getenv("STOCKFISH_PATH"))
+
+  depth = 15 # adjust depth as needed; higher depth means stronger moves but slower response time
+  
+  stockfish.set_depth(depth)
+  stockfish.set_fen_position(fen)
+  
+  best_move = stockfish.get_best_move()
+  evaluation = stockfish.get_evaluation()
+  top_moves = stockfish.get_top_moves(3)
+  
+  return {
+    "best_move": best_move,        # e.g. "e2e4"
+    "evaluation": evaluation,       # e.g. {"type": "cp", "value": 32}
+    "top_moves": top_moves,         # top 3 moves with evaluations
+  }

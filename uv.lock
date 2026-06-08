@@ -392,6 +392,11 @@ dependencies = [
     { name = "streamlit" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "stockfish" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "chess", specifier = ">=1.11.2" },
@@ -407,6 +412,9 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "streamlit", specifier = ">=1.52.2" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "stockfish", specifier = ">=5.2.0" }]
 
 [[package]]
 name = "click"

@@ -289,5 +289,5 @@ prompts:
         - "error"
 
     - final_answer
-      - true
-      - false
+      - True
+      - False

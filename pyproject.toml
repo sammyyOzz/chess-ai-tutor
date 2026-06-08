@@ -21,3 +21,8 @@ dependencies = [
 
 [tool.uv.workspace]
 members = ["apps/api", "apps/chatbot_ui"]
+
+[dependency-groups]
+dev = [
+    "stockfish>=5.2.0",
+]
