@@ -1,8 +1,10 @@
 from fastapi import Request, APIRouter, UploadFile, File, Form
+from fastapi.responses import StreamingResponse
 from api.api.models import TextChatRequest, AudioChatRequest, ChatResponse
-from api.agents.graph import run_agents
+from api.agents.graph import run_agents, run_agents_streaming
 from api.agents.utils.transcribe import transcribe_audio
 
+import json
 import logging
 
 
@@ -16,18 +18,29 @@ logger = logging.getLogger(__name__)
 agent_router = APIRouter()
 
 
+def format_sse_event(data: dict) -> str:
+  """Format data as an SSE event."""
+  return f"data: {json.dumps(data)}\n\n"
+
+
 @agent_router.post("/text-chat")
-def text_chat(request: Request, payload: TextChatRequest) -> ChatResponse:
+def text_chat(request: Request, payload: TextChatRequest) -> StreamingResponse:
 
-  result = run_agents(
-    query=payload.query, 
-    game_state_fen=payload.game_state_fen
-  )
+  def event_generator():
+    for event in run_agents_streaming(
+      query=payload.query,
+      game_state_fen=payload.game_state_fen
+    ):
+      yield format_sse_event(event)
 
-  return ChatResponse(
-    move_answer=result.get("move_answer", ""),
-    tutor_answer=result.get("tutor_answer", ""),
-    answer=result.get("answer", "")
+  return StreamingResponse(
+    event_generator(),
+    media_type="text/event-stream",
+    headers={
+      "Cache-Control": "no-cache",
+      "Connection": "keep-alive",
+      "X-Accel-Buffering": "no"
+    }
   )
 
 
@@ -35,26 +48,39 @@ def text_chat(request: Request, payload: TextChatRequest) -> ChatResponse:
 async def audio_chat(
     audio: UploadFile = File(...),
     game_state_fen: str = Form(...)
-) -> ChatResponse:
+) -> StreamingResponse:
 
-    audio_bytes = await audio.read()
-    transcription = transcribe_audio(audio_bytes, audio.filename or "audio.webm")
+  audio_bytes = await audio.read()
+  transcription = transcribe_audio(audio_bytes, audio.filename or "audio.webm")
 
-    print("======================================================================================")
-    print(f"Transcription: {transcription}")
-    print("======================================================================================")
+  print("======================================================================================")
+  print(f"Transcription: {transcription}")
+  print("======================================================================================")
 
-    result = run_agents(
+  def event_generator():
+    # First yield the transcription as a thought
+    yield format_sse_event({
+      "type": "thought",
+      "agent": "transcription",
+      "content": f"Transcribed: {transcription}"
+    })
+
+    for event in run_agents_streaming(
       query=transcription,
-      game_state_fen=game_state_fen
-    )
-
-    return ChatResponse(
-      move_answer=result.get("move_answer", ""),
-      tutor_answer=result.get("tutor_answer", ""),
-      answer=result.get("answer", ""),
+      game_state_fen=game_state_fen,
       transcription=transcription
-    )
+    ):
+      yield format_sse_event(event)
+
+  return StreamingResponse(
+    event_generator(),
+    media_type="text/event-stream",
+    headers={
+      "Cache-Control": "no-cache",
+      "Connection": "keep-alive",
+      "X-Accel-Buffering": "no"
+    }
+  )
 
 
 api_router = APIRouter()

@@ -2,8 +2,23 @@ import { useRef, useEffect, KeyboardEvent as ReactKeyboardEvent, useState } from
 import { useChess } from "../../context/chess-context";
 import "./sidebar.css";
 
+function getAgentDisplayName(agent: string): string {
+  switch (agent) {
+    case 'orchestrator_agent':
+      return 'Orchestrator';
+    case 'move_agent':
+      return 'Move Agent';
+    case 'tutor_agent':
+      return 'Tutor Agent';
+    case 'transcription':
+      return 'Transcription';
+    default:
+      return agent.replace(/_/g, ' ');
+  }
+}
+
 export function Sidebar() {
-  const { messages, loading, sendMessage, sendAudioMessage, sidebarOpen, setSidebarOpen } =
+  const { messages, loading, streamingContent, thoughtProcess, sendMessage, sendAudioMessage, sidebarOpen, setSidebarOpen } =
     useChess();
   const [input, setInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
@@ -160,7 +175,34 @@ export function Sidebar() {
               </div>
             ))}
 
-            {loading && (
+            {/* Show thought process during loading */}
+            {loading && thoughtProcess.length > 0 && (
+              <div className="message assistant">
+                <div className="bubble thought-bubble">
+                  <div className="thoughts">
+                    {thoughtProcess.map((thought, idx) => (
+                      <div key={idx} className={`thought thought-${thought.agent}`}>
+                        <span className="thought-agent">{getAgentDisplayName(thought.agent)}:</span>
+                        <span className="thought-content">{thought.content}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Show streaming content */}
+            {loading && streamingContent && (
+              <div className="message assistant">
+                <div className="bubble streaming-bubble">
+                  {streamingContent}
+                  <span className="cursor">▋</span>
+                </div>
+              </div>
+            )}
+
+            {/* Show simple loading indicator when no thoughts yet */}
+            {loading && thoughtProcess.length === 0 && !streamingContent && (
               <div className="message assistant">
                 <div className="bubble typing">
                   <span />

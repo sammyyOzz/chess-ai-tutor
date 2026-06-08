@@ -163,20 +163,20 @@ def run_agents(query: str, game_state_fen: str) -> dict:
 
   initial_state = {
     "messages": [{
-      "role": "user", 
+      "role": "user",
       "content": f"{content_as_string}"
     }],
     "move_agent": {
       "iteration": 0,
       "final_answer": False,
       "available_tools": move_agent_tool_descriptions,
-      "tool_calls": []   
+      "tool_calls": []
     },
     "tutor_agent": {
       "iteration": 0,
       "final_answer": False,
       "available_tools": tutor_agent_tool_descriptions,
-      "tool_calls": []   
+      "tool_calls": []
     },
     "orchestrator_agent": {
       "iteration": 0,
@@ -189,9 +189,186 @@ def run_agents(query: str, game_state_fen: str) -> dict:
   }
 
   result = graph.invoke(initial_state)
-  
+
   return {
     "move_answer": result.get("move_answer", ""),
     "tutor_answer": result.get("tutor_answer", ""),
     "answer": result.get("answer", "")
+  }
+
+
+def run_agents_streaming(query: str, game_state_fen: str, transcription: str = ""):
+  """
+  Streaming version of run_agents that yields thought updates during execution
+  and streams the final answer token by token.
+  """
+  from api.agents.agents import OpenAI
+  import os
+
+  content = {
+    "query": query,
+    "fen": game_state_fen,
+    "piece_map": fen_to_piece_map(game_state_fen)
+  }
+
+  content_as_string = json.dumps(content)
+
+  initial_state = {
+    "messages": [{
+      "role": "user",
+      "content": f"{content_as_string}"
+    }],
+    "move_agent": {
+      "iteration": 0,
+      "final_answer": False,
+      "available_tools": move_agent_tool_descriptions,
+      "tool_calls": []
+    },
+    "tutor_agent": {
+      "iteration": 0,
+      "final_answer": False,
+      "available_tools": tutor_agent_tool_descriptions,
+      "tool_calls": []
+    },
+    "orchestrator_agent": {
+      "iteration": 0,
+      "final_answer": False,
+      "plan": [],
+      "next_agent": ""
+    },
+    "move_answer": "",
+    "tutor_answer": "",
+  }
+
+  # Track accumulated state across the streaming execution
+  accumulated_state = {
+    "move_answer": "",
+    "tutor_answer": "",
+    "answer": ""
+  }
+
+  # Stream the graph execution
+  for event in graph.stream(initial_state, stream_mode="updates"):
+    for node_name, node_data in event.items():
+      if node_name == "orchestrator_agent":
+        orchestrator_data = node_data.get("orchestrator_agent", {})
+        next_agent = orchestrator_data.get("next_agent", "")
+        final_answer = orchestrator_data.get("final_answer", False)
+
+        # Yield thought about what the orchestrator is doing
+        if final_answer:
+          accumulated_state["answer"] = node_data.get("answer", "")
+          yield {
+            "type": "thought",
+            "agent": "orchestrator_agent",
+            "content": "Finalizing response..."
+          }
+        elif next_agent:
+          yield {
+            "type": "thought",
+            "agent": "orchestrator_agent",
+            "content": f"Delegating to {next_agent.replace('_', ' ')}..."
+          }
+        else:
+          plan = orchestrator_data.get("plan", [])
+          if plan:
+            plan_str = " → ".join([p.get("agent", "").replace("_", " ") for p in plan])
+            yield {
+              "type": "thought",
+              "agent": "orchestrator_agent",
+              "content": f"Planning: {plan_str}"
+            }
+          else:
+            yield {
+              "type": "thought",
+              "agent": "orchestrator_agent",
+              "content": "Analyzing your request..."
+            }
+
+      elif node_name == "move_agent":
+        move_data = node_data.get("move_agent", {})
+        tool_calls = move_data.get("tool_calls", [])
+        final_answer = move_data.get("final_answer", False)
+
+        if tool_calls:
+          tool_names = [tc.get("name", "") for tc in tool_calls]
+          yield {
+            "type": "thought",
+            "agent": "move_agent",
+            "content": f"Using tools: {', '.join(tool_names)}..."
+          }
+        elif final_answer:
+          accumulated_state["move_answer"] = node_data.get("move_answer", "")
+          yield {
+            "type": "thought",
+            "agent": "move_agent",
+            "content": "Move completed"
+          }
+        else:
+          yield {
+            "type": "thought",
+            "agent": "move_agent",
+            "content": "Processing move..."
+          }
+
+      elif node_name == "tutor_agent":
+        tutor_data = node_data.get("tutor_agent", {})
+        tool_calls = tutor_data.get("tool_calls", [])
+        final_answer = tutor_data.get("final_answer", False)
+
+        if tool_calls:
+          tool_names = [tc.get("name", "") for tc in tool_calls]
+          yield {
+            "type": "thought",
+            "agent": "tutor_agent",
+            "content": f"Using tools: {', '.join(tool_names)}..."
+          }
+        elif final_answer:
+          accumulated_state["tutor_answer"] = node_data.get("tutor_answer", "")
+          yield {
+            "type": "thought",
+            "agent": "tutor_agent",
+            "content": "Analysis complete"
+          }
+        else:
+          yield {
+            "type": "thought",
+            "agent": "tutor_agent",
+            "content": "Analyzing position..."
+          }
+
+      elif node_name == "move_agent_tool_node":
+        yield {
+          "type": "thought",
+          "agent": "move_agent",
+          "content": "Executing move..."
+        }
+
+      elif node_name == "tutor_agent_tool_node":
+        yield {
+          "type": "thought",
+          "agent": "tutor_agent",
+          "content": "Retrieving analysis..."
+        }
+
+  # After graph completes, stream the final answer character by character
+  # to simulate natural typing/streaming effect
+  final_answer = accumulated_state["answer"]
+  if final_answer:
+    # Stream in larger chunks for better performance but smooth visual effect
+    chunk_size = 5
+    for i in range(0, len(final_answer), chunk_size):
+      chunk = final_answer[i:i+chunk_size]
+      yield {
+        "type": "content",
+        "chunk": chunk
+      }
+
+  # Yield the final complete response
+  yield {
+    "type": "final",
+    "move_answer": accumulated_state["move_answer"],
+    "tutor_answer": accumulated_state["tutor_answer"],
+    "answer": accumulated_state["answer"],
+    "transcription": transcription
   }
