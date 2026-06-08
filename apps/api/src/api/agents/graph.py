@@ -1,4 +1,4 @@
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Annotated
 from operator import add
@@ -53,7 +53,7 @@ def move_agent_tool_edge(state) -> str:
     return "tools"
   else:
     return "end"
-  
+
 def tutor_agent_tool_edge(state) -> str:
   """Decide whether to continue or end"""
 
@@ -65,7 +65,7 @@ def tutor_agent_tool_edge(state) -> str:
     return "tools"
   else:
     return "end"
-  
+
 def orchestrator_agent_edge(state):
 
   if state.orchestrator_agent.iteration > 2:
@@ -78,7 +78,7 @@ def orchestrator_agent_edge(state):
     return "tutor_agent"
   else:
     return "end"
-  
+
 def inject_agent_result(state) -> dict:
   """Inject sub-agent results as an assistant message so orchestrator sees them."""
   results = []
@@ -151,6 +151,21 @@ workflow.add_edge("inject_agent_result", "orchestrator_agent")   # ← new
 graph = workflow.compile()
 
 
+def convert_dict_messages_to_langchain(messages: List[Dict[str, str]]) -> List[Any]:
+  """Convert conversation history from dict format to LangChain message objects."""
+  converted = []
+  for msg in messages:
+    role = msg.get("role", "")
+    content = msg.get("content", "")
+    if role == "user":
+      converted.append(HumanMessage(content=content))
+    elif role == "assistant":
+      converted.append(AIMessage(content=content))
+    elif role == "system":
+      converted.append(SystemMessage(content=content))
+  return converted
+
+
 def run_agents(query: str, game_state_fen: str) -> dict:
 
   content = {
@@ -197,14 +212,12 @@ def run_agents(query: str, game_state_fen: str) -> dict:
   }
 
 
-def run_agents_streaming(query: str, game_state_fen: str, transcription: str = ""):
+def run_agents_streaming(query: str, game_state_fen: str, transcription: str = "", conversation_history: List[Dict[str, str]] = None):
   """
   Streaming version of run_agents that yields thought updates during execution
   and streams the final answer token by token.
+  Includes full conversation history for context.
   """
-  from api.agents.agents import OpenAI
-  import os
-
   content = {
     "query": query,
     "fen": game_state_fen,
@@ -213,11 +226,32 @@ def run_agents_streaming(query: str, game_state_fen: str, transcription: str = "
 
   content_as_string = json.dumps(content)
 
+  # Build message list with conversation history
+  messages = []
+
+  # Add system context message
+  messages.append({
+    "role": "system",
+    "content": "You are a chess tutor assistant. Use the conversation history to maintain context and provide helpful, relevant responses."
+  })
+
+  # Add conversation history (excluding the last message which is the current query)
+  if conversation_history:
+    # Only use the most recent messages to avoid token limit issues
+    # Keep last 10 messages for context
+    recent_history = conversation_history[:-1]  # Exclude current query (already in content)
+    if len(recent_history) > 10:
+      recent_history = recent_history[-10:]
+    messages.extend(recent_history)
+
+  # Add current query
+  messages.append({
+    "role": "user",
+    "content": f"{content_as_string}"
+  })
+
   initial_state = {
-    "messages": [{
-      "role": "user",
-      "content": f"{content_as_string}"
-    }],
+    "messages": messages,
     "move_agent": {
       "iteration": 0,
       "final_answer": False,

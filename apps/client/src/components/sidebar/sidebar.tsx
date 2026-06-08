@@ -18,7 +18,7 @@ function getAgentDisplayName(agent: string): string {
 }
 
 export function Sidebar() {
-  const { messages, loading, streamingContent, thoughtProcess, sendMessage, sendAudioMessage, sidebarOpen, setSidebarOpen } =
+  const { messages, loading, displayedContent, streamingContent, thoughtProcess, sendMessage, sendAudioMessage, sidebarOpen, setSidebarOpen } =
     useChess();
   const [input, setInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
@@ -191,11 +191,11 @@ export function Sidebar() {
               </div>
             )}
 
-            {/* Show streaming content */}
-            {loading && streamingContent && (
+            {/* Show streaming content - using displayedContent for gradual reveal effect */}
+            {loading && displayedContent && (
               <div className="message assistant">
                 <div className="bubble streaming-bubble">
-                  {streamingContent}
+                  {displayedContent}
                   <span className="cursor">▋</span>
                 </div>
               </div>

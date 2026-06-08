@@ -6,8 +6,9 @@ export interface Message {
 }
 
 export interface ChatRequest {
-  query: string,
-  game_state_fen: string
+  query: string;
+  game_state_fen: string;
+  messages?: Message[];  // Full conversation history for context
 }
 
 export interface ChatResponse {

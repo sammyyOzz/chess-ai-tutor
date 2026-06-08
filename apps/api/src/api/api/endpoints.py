@@ -25,11 +25,17 @@ def format_sse_event(data: dict) -> str:
 
 @agent_router.post("/text-chat")
 def text_chat(request: Request, payload: TextChatRequest) -> StreamingResponse:
+  # Convert conversation history to LangChain message format
+  conversation_history = [
+    {"role": msg.role, "content": msg.content}
+    for msg in payload.messages
+  ]
 
   def event_generator():
     for event in run_agents_streaming(
       query=payload.query,
-      game_state_fen=payload.game_state_fen
+      game_state_fen=payload.game_state_fen,
+      conversation_history=conversation_history
     ):
       yield format_sse_event(event)
 
@@ -47,7 +53,8 @@ def text_chat(request: Request, payload: TextChatRequest) -> StreamingResponse:
 @agent_router.post("/audio-chat")
 async def audio_chat(
     audio: UploadFile = File(...),
-    game_state_fen: str = Form(...)
+    game_state_fen: str = Form(...),
+    messages: str = Form(default="[]")
 ) -> StreamingResponse:
 
   audio_bytes = await audio.read()
@@ -56,6 +63,12 @@ async def audio_chat(
   print("======================================================================================")
   print(f"Transcription: {transcription}")
   print("======================================================================================")
+
+  # Parse conversation history from form data
+  try:
+    conversation_history = json.loads(messages)
+  except json.JSONDecodeError:
+    conversation_history = []
 
   def event_generator():
     # First yield the transcription as a thought
@@ -68,7 +81,8 @@ async def audio_chat(
     for event in run_agents_streaming(
       query=transcription,
       game_state_fen=game_state_fen,
-      transcription=transcription
+      transcription=transcription,
+      conversation_history=conversation_history
     ):
       yield format_sse_event(event)
 

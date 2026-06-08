@@ -1,22 +1,24 @@
-import axios from 'axios'
-import type { ChatResponse, ChatRequest, StreamChunk } from './types'
+import type { ChatResponse, ChatRequest, StreamChunk, Message } from './types'
 
-const api = axios.create({
-  baseURL: 'http://localhost:8000/agent',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-})
+const API_BASE_URL = 'http://localhost:8000/agent'
 
 export async function sendChat(chatRequest: ChatRequest): Promise<ChatResponse> {
   try {
-    const { data } = await api.post('/text-chat', chatRequest)
-    return data
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      throw new Error(`API error: ${error.response?.status || error.message}`)
+    const response = await fetch(`${API_BASE_URL}/text-chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(chatRequest),
+    })
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`)
     }
-    throw error
+
+    return await response.json()
+  } catch (error) {
+    throw new Error(`API error: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
 }
 
@@ -26,17 +28,18 @@ export async function sendAudioChat(audioBlob: Blob, gameStateFen: string): Prom
     formData.append('audio', audioBlob, 'audio.webm')
     formData.append('game_state_fen', gameStateFen)
 
-    const { data } = await api.post('/audio-chat', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+    const response = await fetch(`${API_BASE_URL}/audio-chat`, {
+      method: 'POST',
+      body: formData,
     })
-    return data
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      throw new Error(`API error: ${error.response?.status || error.message}`)
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`)
     }
-    throw error
+
+    return await response.json()
+  } catch (error) {
+    throw new Error(`API error: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
 }
 
@@ -54,7 +57,7 @@ export async function sendChatStream(
   chatRequest: ChatRequest,
   callbacks: StreamCallbacks
 ): Promise<void> {
-  const response = await fetch('http://localhost:8000/agent/text-chat', {
+  const response = await fetch(`${API_BASE_URL}/text-chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -121,13 +124,16 @@ export async function sendChatStream(
 export async function sendAudioChatStream(
   audioBlob: Blob,
   gameStateFen: string,
+  messages: Message[],  // Full conversation history
   callbacks: StreamCallbacks
 ): Promise<void> {
   const formData = new FormData()
   formData.append('audio', audioBlob, 'audio.webm')
   formData.append('game_state_fen', gameStateFen)
+  // Include conversation history
+  formData.append('messages', JSON.stringify(messages))
 
-  const response = await fetch('http://localhost:8000/agent/audio-chat', {
+  const response = await fetch(`${API_BASE_URL}/audio-chat`, {
     method: 'POST',
     body: formData,
   })

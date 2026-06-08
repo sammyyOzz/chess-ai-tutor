@@ -1,5 +1,9 @@
 from pydantic import BaseModel, Field
-from typing import Optional, Literal
+from typing import Optional, Literal, List
+
+class Message(BaseModel):
+  role: str = Field(..., description="The role of the message sender (user or assistant)")
+  content: str = Field(..., description="The content of the message")
 
 class ToolCall(BaseModel):
   name: str
@@ -8,10 +12,12 @@ class ToolCall(BaseModel):
 class TextChatRequest(BaseModel):
   query: str = Field(..., description="The query made by the user.")
   game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
+  messages: List[Message] = Field(default_factory=list, description="Full conversation history for context.")
 
 class AudioChatRequest(BaseModel):
   game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
   filename: str = "audio.webm"
+  messages: List[Message] = Field(default_factory=list, description="Full conversation history for context.")
 
 class ChatResponse(BaseModel):
   move_answer: str = Field(..., description="The updated FEN string after making the move.")
