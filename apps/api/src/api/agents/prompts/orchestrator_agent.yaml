@@ -51,6 +51,9 @@ prompts:
     - The final answer to the user query should be a comprehensive answer that explains the actions that were performed to answer the query.
     - Never set final_answer to true if the plan is not complete.
     - You should output the next_agent field as well as the plan field.
+    - CRUCIAL: If the context already contains the result from the move_agent, something like this ->
+      "[move_agent result]: rnbqkbnr/ppppppp1/8/7p/8/P1N5/1PPPPPPP/R1BQKBNR b KQkq - 0 2"
+      DO NOT CALL THE MOVE_AGENT AGAIN because the move_agent has already been called and has completed its task successfully. Instead, use the fen it provided to complete the user's query.
   
 
     OUTPUT FORMAT

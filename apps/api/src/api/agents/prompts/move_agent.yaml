@@ -18,7 +18,7 @@ prompts:
     You will receive a JSON string in this format:
 
     {
-      "user_command": "take their queen",
+      "query": "take their queen",
       "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
       "piece_map": {
         "e1": "K",
@@ -31,7 +31,7 @@ prompts:
     INPUT DESCRIPTION
     -------------------------------------------------------------------
 
-    - user_command:
+    - query:
       The move request from the user.
 
     - fen:

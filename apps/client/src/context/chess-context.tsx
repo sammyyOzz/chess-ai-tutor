@@ -132,15 +132,24 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   }
 
   // Helper to check if a string is a valid FEN
-  const isFenString = (str: string): boolean => {
+  const isValidFenString = (str: string): boolean => {
     if (!str || str.length < 20) return false
     return validateFen(str).ok
   }
 
-  const validateResponse = useCallback((response: ChatResponse) => {
-    if (response.move_answer && response.move_answer.length > 0 && !validateFen(response.move_answer).ok) {
-      throw new Error('Invalid FEN received from server')
+  const handleResponse = useCallback((response: ChatResponse, updatedMessages: Message[]) => {
+    console.log("response VAL_RES >>>", response)
+    
+    const moveAnswer = response.move_answer
+    
+    if (isValidFenString(moveAnswer)) {
+      setChessPosition(moveAnswer)
+      game.load(moveAnswer)
+      setTimeout(makeRandomMove, 500)
     }
+
+    const assistantMessage: Message = { role: 'assistant', content: response.answer }
+    setMessages([...updatedMessages, assistantMessage])
 
     if (!response.answer) {
       throw new Error('Response is missing an answer field')
@@ -213,22 +222,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
       const responseData: ChatResponse | null = finalResponseRef.current
       if (responseData) {
-        validateResponse(responseData)
-
-        if (responseData.move_answer && responseData.move_answer.length > 0) {
-          setChessPosition(responseData.move_answer)
-          game.load(responseData.move_answer)
-          setTimeout(makeRandomMove, 500)
-        }
-
-        // Build final content
-        const answerIsFen = isFenString(responseData.answer)
-        const finalContent = answerIsFen
-          ? `${responseData.answer}\n\n${game.ascii()}`
-          : responseData.answer
-
-        const assistantMessage: Message = { role: 'assistant', content: finalContent }
-        setMessages([...updatedMessages, assistantMessage])
+        handleResponse(responseData, updatedMessages)
       }
     } catch (error) {
       console.error('Error in sendMessage:', error)
@@ -292,22 +286,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
       const responseData: ChatResponse | null = finalResponseRef.current
       if (responseData) {
-        validateResponse(responseData)
-
-        if (responseData.move_answer && responseData.move_answer.length > 0) {
-          setChessPosition(responseData.move_answer)
-          game.load(responseData.move_answer)
-          setTimeout(makeRandomMove, 500)
-        }
-
-        // Build final content
-        const answerIsFen = isFenString(responseData.answer)
-        const finalContent = answerIsFen
-          ? `${responseData.answer}\n\n${game.ascii()}`
-          : responseData.answer
-
-        const assistantMessage: Message = { role: 'assistant', content: finalContent }
-        setMessages([...updatedMessages, assistantMessage])
+        handleResponse(responseData, updatedMessages)
       }
     } catch (error) {
       console.error('Error in sendAudioMessage:', error)

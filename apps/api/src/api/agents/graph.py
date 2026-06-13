@@ -68,11 +68,26 @@ def tutor_agent_tool_edge(state) -> str:
 
 def orchestrator_agent_edge(state):
 
+  print("**********************************************************************")
+  print(state.messages)
+  print("**********************************************************************")
+
   if state.orchestrator_agent.iteration > 2:
     return "end"
   elif state.orchestrator_agent.final_answer:
     return "end"
   elif state.orchestrator_agent.next_agent == "move_agent":
+    def _msg_content(msg):
+      if isinstance(msg, dict):
+        return msg.get("content", "")
+      return getattr(msg, "content", str(msg))
+
+    move_already_done = any(
+      "[move_agent result]:" in str(_msg_content(msg))
+      for msg in state.messages
+    )
+    if move_already_done:
+      return "end"
     return "move_agent"
   elif state.orchestrator_agent.next_agent == "tutor_agent":
     return "tutor_agent"
@@ -230,10 +245,10 @@ def run_agents_streaming(query: str, game_state_fen: str, transcription: str = "
   messages = []
 
   # Add system context message
-  messages.append({
-    "role": "system",
-    "content": "You are a chess tutor assistant. Use the conversation history to maintain context and provide helpful, relevant responses."
-  })
+  # messages.append({
+  #   "role": "system",
+  #   "content": "You are a chess tutor assistant. Use the conversation history to maintain context and provide helpful, relevant responses."
+  # })
 
   # Add conversation history (excluding the last message which is the current query)
   if conversation_history:

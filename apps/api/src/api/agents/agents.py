@@ -49,25 +49,25 @@ def move_agent(state) -> dict:
 
   messages = state.messages
 
-  # conversation = []
-
-  # for message in messages:
-  #   conversation.append(convert_to_openai_messages(message))
-
   conversation = []
-  
+
   for message in messages:
-    result = convert_to_openai_messages(message)
-    conversation.extend(result if isinstance(result, list) else [result])
+    conversation.append(convert_to_openai_messages(message))
+
+  # conversation = []
+  
+  # for message in messages:
+  #   result = convert_to_openai_messages(message)
+  #   conversation.extend(result if isinstance(result, list) else [result])
 
   wrapper = wrap_openai(OpenAI())
   client = instructor.from_openai(wrapper)
 
   response, raw_response = client.chat.completions.create_with_completion(
-    model="gpt-4.1-mini",
+    model="gpt-4.1",
     response_model=MoveAgentResponse,
     messages=[{"role": "system", "content": prompt}, *conversation],
-    temperature=0,
+    temperature=0.5,
   )
 
   ai_message = format_ai_message(response)
@@ -134,6 +134,44 @@ def tutor_agent(state) -> dict:
     "result_type": response.result_type,
   }
 
+def _msg_content(msg):
+  if isinstance(msg, dict):
+    return msg.get("content", "")
+  return getattr(msg, "content", str(msg))
+
+def sanitize_messages(messages: list) -> list:
+    """Remove assistant tool_call messages that have no matching tool response."""
+    # Collect all tool_call_ids that have a response
+    responded_ids = set()
+    for msg in messages:
+        content = _msg_content(msg)
+        tool_call_id = (
+            msg.get("tool_call_id") if isinstance(msg, dict)
+            else getattr(msg, "tool_call_id", None)
+        )
+        if tool_call_id:
+            responded_ids.add(tool_call_id)
+
+    sanitized = []
+    for msg in messages:
+        tool_calls = (
+            msg.get("tool_calls") if isinstance(msg, dict)
+            else getattr(msg, "tool_calls", None)
+        )
+        if tool_calls:
+            # Only keep this message if ALL its tool_calls have responses
+            all_responded = all(
+                tc["id"] in responded_ids
+                if isinstance(tc, dict)
+                else tc.id in responded_ids
+                for tc in tool_calls
+            )
+            if not all_responded:
+                continue  # Drop the orphaned tool_call message
+        sanitized.append(msg)
+
+    return sanitized
+
 
 @traceable(
   name="orchestrator_agent",
@@ -145,7 +183,9 @@ def orchestrator_agent(state) -> dict:
 
   prompt = template.render()
 
-  messages = state.messages
+  clean_messages = sanitize_messages(state.messages)
+
+  # messages = state.messages
 
   # conversation = []
 
@@ -154,7 +194,7 @@ def orchestrator_agent(state) -> dict:
 
   conversation = []
   
-  for message in messages:
+  for message in clean_messages:
     result = convert_to_openai_messages(message)
     conversation.extend(result if isinstance(result, list) else [result])
   
