@@ -155,7 +155,7 @@ prompts:
 
     Return:
 
-    - answer
+    - tutor_answer
       Successful:
         A clear explanation or guidance based on the user's query and tool results.
         When describing the board, you can return the information in the FEN format wrapped in a span with class "fen-info" like this:
@@ -166,11 +166,6 @@ prompts:
 
       Failed:
         concise error message
-
-    - result_type
-      One of:
-        - "text"
-        - "error"
 
     - final_answer
       - True

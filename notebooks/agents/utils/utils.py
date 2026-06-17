@@ -7,27 +7,18 @@ import json
 
 ### FORMAT AI MESSAGE ###
 
-def format_ai_message(response):
-
-  if response.tool_calls:
-    tool_calls = []
-    for i, tc in enumerate(response.tool_calls):
-      tool_calls.append({
+def format_ai_message(content: str, tool_calls: list):
+  if tool_calls:
+    formatted_tool_calls = []
+    for i, tc in enumerate(tool_calls):
+      formatted_tool_calls.append({
         "id": f"call_{i}",
         "name": tc.name,
         "args": tc.arguments,
       })
-
-    ai_message = AIMessage(
-      content=response.answer,
-      tool_calls=tool_calls
-    )
+    return AIMessage(content=content, tool_calls=formatted_tool_calls)
   else:
-    ai_message = AIMessage(
-      content=response.answer
-    )
-
-  return ai_message
+    return AIMessage(content=content)
 
 
 ### TOOL DESCRIPTION PARSING ###
