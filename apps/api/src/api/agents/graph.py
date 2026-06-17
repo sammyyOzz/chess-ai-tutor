@@ -16,10 +16,10 @@ class ToolCall(BaseModel):
   arguments: dict
 
 class AgentProperties(BaseModel):
-  iteration: int = 0
-  available_tools: List[Dict[str, Any]] = []
   tool_calls: List[ToolCall] = []
+  iteration: int = 0
   final_answer: bool = False
+  available_tools: List[Dict[str, Any]] = []
 
 class Delegation(BaseModel):
   agent: str
@@ -28,17 +28,20 @@ class Delegation(BaseModel):
 class OrchestratorAgentProperties(BaseModel):
   iteration: int = 0
   final_answer: bool = False
-  plan: List[Delegation] = []
   next_agent: str = ""
+  plan: List[Delegation] = []
 
 class State(BaseModel):
   messages: Annotated[List[Any], add] = []
   move_agent: AgentProperties = Field(default_factory=AgentProperties)
   tutor_agent: AgentProperties = Field(default_factory=AgentProperties)
   orchestrator_agent: OrchestratorAgentProperties = Field(default_factory=OrchestratorAgentProperties)
-  move_answer: str = ""     # FEN from move agent
-  tutor_answer: str = ""    # explanation from tutor agent
-  answer: str = ""          # final answer from orchestrator (either move, explanation, or both)
+  from_square: str = ""
+  to_square: str = ""
+  move_error: str = ""
+  tutor_answer: str = ""
+  main_answer: str = ""
+  game_history: List[str] = []
 
 # ===== Edges =====
 
@@ -68,49 +71,23 @@ def tutor_agent_tool_edge(state) -> str:
 
 def orchestrator_agent_edge(state):
 
-  print("**********************************************************************")
-  print(state.messages)
-  print("**********************************************************************")
-
   if state.orchestrator_agent.iteration > 2:
     return "end"
   elif state.orchestrator_agent.final_answer:
     return "end"
   elif state.orchestrator_agent.next_agent == "move_agent":
-    def _msg_content(msg):
-      if isinstance(msg, dict):
-        return msg.get("content", "")
-      return getattr(msg, "content", str(msg))
-
-    move_already_done = any(
-      "[move_agent result]:" in str(_msg_content(msg))
-      for msg in state.messages
-    )
-    if move_already_done:
-      return "end"
     return "move_agent"
   elif state.orchestrator_agent.next_agent == "tutor_agent":
     return "tutor_agent"
   else:
     return "end"
 
-def inject_agent_result(state) -> dict:
-  """Inject sub-agent results as an assistant message so orchestrator sees them."""
-  results = []
-  if state.move_answer:
-    results.append(f"[move_agent result]: {state.move_answer}")
-  if state.tutor_answer:
-    results.append(f"[tutor_agent result]: {state.tutor_answer}")
-  if results:
-    return {"messages": [AIMessage(content="\n".join(results))]}
-  return {}
-
 
 # ===== Workflow =====
 
 workflow = StateGraph(State)
 
-move_agent_tools = [update_fen, get_legal_moves]
+move_agent_tools = [get_legal_moves]
 move_agent_tool_node = ToolNode(move_agent_tools)
 move_agent_tool_descriptions = get_tool_descriptions(move_agent_tools)
 
@@ -125,8 +102,6 @@ workflow.add_node("move_agent_tool_node", move_agent_tool_node)
 
 workflow.add_node("tutor_agent", tutor_agent)
 workflow.add_node("tutor_agent_tool_node", tutor_agent_tool_node)
-
-workflow.add_node("inject_agent_result", inject_agent_result)
 
 
 workflow.add_edge(START, "orchestrator_agent")
@@ -146,7 +121,7 @@ workflow.add_conditional_edges(
   move_agent_tool_edge,
   {
     "tools": "move_agent_tool_node",
-    "end": "inject_agent_result"
+    "end": "orchestrator_agent"
   },
 )
 
@@ -155,111 +130,91 @@ workflow.add_conditional_edges(
   tutor_agent_tool_edge,
   {
     "tools": "tutor_agent_tool_node",
-    "end": "inject_agent_result"
+    "end": "orchestrator_agent"
   },
 )
 
 workflow.add_edge("move_agent_tool_node", "move_agent")
 workflow.add_edge("tutor_agent_tool_node", "tutor_agent")
-workflow.add_edge("inject_agent_result", "orchestrator_agent")   # ← new
 
 graph = workflow.compile()
 
 
-def convert_dict_messages_to_langchain(messages: List[Dict[str, str]]) -> List[Any]:
-  """Convert conversation history from dict format to LangChain message objects."""
-  converted = []
-  for msg in messages:
-    role = msg.get("role", "")
-    content = msg.get("content", "")
-    if role == "user":
-      converted.append(HumanMessage(content=content))
-    elif role == "assistant":
-      converted.append(AIMessage(content=content))
-    elif role == "system":
-      converted.append(SystemMessage(content=content))
-  return converted
-
-
-def run_agents(query: str, game_state_fen: str) -> dict:
+def run_agents(query: str, game_state_fen: str, game_history: list[str]) -> dict:
 
   content = {
     "query": query,
     "fen": game_state_fen,
-    "piece_map": fen_to_piece_map(game_state_fen)
+    "game_history": game_history
   }
 
   content_as_string = json.dumps(content)
 
   initial_state = {
     "messages": [{
-      "role": "user",
+      "role": "user", 
       "content": f"{content_as_string}"
     }],
     "move_agent": {
       "iteration": 0,
       "final_answer": False,
       "available_tools": move_agent_tool_descriptions,
-      "tool_calls": []
+      "tool_calls": []   
     },
     "tutor_agent": {
       "iteration": 0,
       "final_answer": False,
       "available_tools": tutor_agent_tool_descriptions,
-      "tool_calls": []
+      "tool_calls": []   
     },
     "orchestrator_agent": {
       "iteration": 0,
       "final_answer": False,
+      "next_agent": "",
       "plan": [],
-      "next_agent": ""
     },
-    "move_answer": "",
+    "from_square": "",
+    "to_square": "",
+    "move_error": "",
     "tutor_answer": "",
+    "main_answer": "",
+    "game_history": content["game_history"],
   }
 
   result = graph.invoke(initial_state)
 
   return {
-    "move_answer": result.get("move_answer", ""),
+    "from_square": result.get("from_square", ""),
+    "to_square": result.get("tutor_answer", ""),
+    "move_error": result.get("move_error", ""),
     "tutor_answer": result.get("tutor_answer", ""),
-    "answer": result.get("answer", "")
+    "main_answer": result.get("main_answer", ""),
   }
 
 
-def run_agents_streaming(query: str, game_state_fen: str, transcription: str = "", conversation_history: List[Dict[str, str]] = None):
-  """
-  Streaming version of run_agents that yields thought updates during execution
-  and streams the final answer token by token.
-  Includes full conversation history for context.
-  """
+def run_agents_streaming(
+    query: str, 
+    game_state_fen: str, 
+    game_history: list[str],
+    transcription: str = "", 
+    conversation_history: List[Dict[str, str]] = None
+  ):
   content = {
     "query": query,
     "fen": game_state_fen,
-    "piece_map": fen_to_piece_map(game_state_fen)
+    "game_history": game_history
   }
 
   content_as_string = json.dumps(content)
 
-  # Build message list with conversation history
   messages = []
 
-  # Add system context message
-  # messages.append({
-  #   "role": "system",
-  #   "content": "You are a chess tutor assistant. Use the conversation history to maintain context and provide helpful, relevant responses."
-  # })
-
-  # Add conversation history (excluding the last message which is the current query)
   if conversation_history:
-    # Only use the most recent messages to avoid token limit issues
-    # Keep last 10 messages for context
-    recent_history = conversation_history[:-1]  # Exclude current query (already in content)
+    recent_history = conversation_history[:-1]
     if len(recent_history) > 10:
       recent_history = recent_history[-10:]
     messages.extend(recent_history)
 
-  # Add current query
   messages.append({
     "role": "user",
     "content": f"{content_as_string}"
@@ -271,32 +226,36 @@ def run_agents_streaming(query: str, game_state_fen: str, transcription: str = "
       "iteration": 0,
       "final_answer": False,
       "available_tools": move_agent_tool_descriptions,
-      "tool_calls": []
+      "tool_calls": []   
     },
     "tutor_agent": {
       "iteration": 0,
       "final_answer": False,
       "available_tools": tutor_agent_tool_descriptions,
-      "tool_calls": []
+      "tool_calls": []   
     },
     "orchestrator_agent": {
       "iteration": 0,
       "final_answer": False,
+      "next_agent": "",
       "plan": [],
-      "next_agent": ""
     },
-    "move_answer": "",
+    "from_square": "",
+    "to_square": "",
+    "move_error": "",
     "tutor_answer": "",
+    "main_answer": "",
+    "game_history": content["game_history"],
   }
 
-  # Track accumulated state across the streaming execution
   accumulated_state = {
-    "move_answer": "",
+    "from_square": "",
+    "to_square": "",
+    "move_error": "",
     "tutor_answer": "",
-    "answer": ""
+    "main_answer": ""
   }
 
-  # Stream the graph execution
   for event in graph.stream(initial_state, stream_mode="updates"):
     for node_name, node_data in event.items():
       if node_name == "orchestrator_agent":
@@ -304,9 +263,8 @@ def run_agents_streaming(query: str, game_state_fen: str, transcription: str = "
         next_agent = orchestrator_data.get("next_agent", "")
         final_answer = orchestrator_data.get("final_answer", False)
 
-        # Yield thought about what the orchestrator is doing
         if final_answer:
-          accumulated_state["answer"] = node_data.get("answer", "")
+          accumulated_state["main_answer"] = node_data.get("main_answer", "")
           yield {
             "type": "thought",
             "agent": "orchestrator_agent",
@@ -347,7 +305,9 @@ def run_agents_streaming(query: str, game_state_fen: str, transcription: str = "
             "content": f"Using tools: {', '.join(tool_names)}..."
           }
         elif final_answer:
-          accumulated_state["move_answer"] = node_data.get("move_answer", "")
+          accumulated_state["from_square"] = node_data.get("from_square", "")
+          accumulated_state["to_square"] = node_data.get("to_square", "")
+          accumulated_state["move_error"] = node_data.get("move_error", "")
           yield {
             "type": "thought",
             "agent": "move_agent",
@@ -402,9 +362,8 @@ def run_agents_streaming(query: str, game_state_fen: str, transcription: str = "
 
   # After graph completes, stream the final answer character by character
   # to simulate natural typing/streaming effect
-  final_answer = accumulated_state["answer"]
+  final_answer = accumulated_state["main_answer"]
   if final_answer:
-    # Stream in larger chunks for better performance but smooth visual effect
     chunk_size = 5
     for i in range(0, len(final_answer), chunk_size):
       chunk = final_answer[i:i+chunk_size]
@@ -413,11 +372,12 @@ def run_agents_streaming(query: str, game_state_fen: str, transcription: str = "
         "chunk": chunk
       }
 
-  # Yield the final complete response
   yield {
     "type": "final",
-    "move_answer": accumulated_state["move_answer"],
+    "from_square": accumulated_state["from_square"],
+    "to_square": accumulated_state["to_square"],
+    "move_error": accumulated_state["move_error"],
     "tutor_answer": accumulated_state["tutor_answer"],
-    "answer": accumulated_state["answer"],
+    "main_answer": accumulated_state["main_answer"],
     "transcription": transcription
   }

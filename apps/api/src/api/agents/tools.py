@@ -34,36 +34,36 @@ def update_fen(fen: str, from_square: str, to_square: str, promotion: str | None
 
 
 def get_legal_moves(fen: str) -> dict:
-    """Get all legal moves for the current board position. Use this to verify a move is legal before calling update_fen, or when the user's command is ambiguous and you need to check what moves are available for a specific piece."""
+  """Get all legal moves for the current board position."""
 
-    board = chess.Board(fen)
+  board = chess.Board(fen)
+  
+  legal_moves = []
+
+  for move in board.legal_moves:
+    is_capture = board.is_capture(move)
     
-    legal_moves = []
+    # handle en passant — captured pawn is not on the to_square
+    if board.is_en_passant(move):
+      captured_square = chess.square_name(
+        chess.square(move.to_square % 8, move.from_square // 8)
+      )
+    else:
+      captured_square = chess.square_name(move.to_square) if is_capture else None
 
-    for move in board.legal_moves:
-      is_capture = board.is_capture(move)
-      
-      # handle en passant — captured pawn is not on the to_square
-      if board.is_en_passant(move):
-        captured_square = chess.square_name(
-          chess.square(move.to_square % 8, move.from_square // 8)
-        )
-      else:
-        captured_square = chess.square_name(move.to_square) if is_capture else None
+    captured_piece = board.piece_at(chess.parse_square(captured_square)).symbol() if captured_square else None
 
-      captured_piece = board.piece_at(chess.parse_square(captured_square)).symbol() if captured_square else None
-
-      legal_moves.append({
-        "uci": move.uci(),
-        "from_square": chess.square_name(move.from_square),
-        "to_square": chess.square_name(move.to_square),
-        "piece": board.piece_at(move.from_square).symbol(),
-        "is_capture": is_capture,
-        "captured_piece": captured_piece,
-        "captured_square": captured_square,
-      })
-    
-    return {"legal_moves": legal_moves, "total": len(legal_moves)}
+    legal_moves.append({
+      "uci": move.uci(),
+      "from_square": chess.square_name(move.from_square),
+      "to_square": chess.square_name(move.to_square),
+      "piece": board.piece_at(move.from_square).symbol(),
+      "is_capture": is_capture,
+      "captured_piece": captured_piece,
+      "captured_square": captured_square,
+    })
+  
+  return {"legal_moves": legal_moves, "total": len(legal_moves)}
 
 
 def get_best_move(fen: str) -> dict:

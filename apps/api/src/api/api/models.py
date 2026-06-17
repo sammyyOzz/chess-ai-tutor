@@ -12,17 +12,21 @@ class ToolCall(BaseModel):
 class TextChatRequest(BaseModel):
   query: str = Field(..., description="The query made by the user.")
   game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
+  game_history: List[str] = Field(default_factory=list, description="Full game history for both white and black.")
   messages: List[Message] = Field(default_factory=list, description="Full conversation history for context.")
 
 class AudioChatRequest(BaseModel):
   game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
   filename: str = "audio.webm"
+  game_history: List[str] = Field(default_factory=list, description="Full game history for both white and black.")
   messages: List[Message] = Field(default_factory=list, description="Full conversation history for context.")
 
 class ChatResponse(BaseModel):
-  move_answer: str = Field(..., description="The updated FEN string after making the move.")
+  from_square: str = Field(description="The chess piece location.")
+  to_square: str = Field(description="The chess piece destination.")
+  move_error: str = Field(..., description="The error that occurred while trying to execute user's intended move.")
   tutor_answer: str = Field(..., description="The tutor's response to the user's command.")
-  answer: str = Field(..., description="The orchestrator's response to the user's command.")
+  main_answer: str = Field(..., description="The orchestrator's response to the user's command.")
   transcription: Optional[str] = Field(None, description="The transcription of the audio command, if applicable.")
 
 
@@ -44,9 +48,11 @@ class ContentChunk(BaseModel):
 class FinalChunk(BaseModel):
   """The final complete response."""
   type: Literal["final"] = "final"
-  move_answer: str = Field(..., description="The updated FEN string after making the move.")
+  from_square: str = Field(description="The chess piece location.")
+  to_square: str = Field(description="The chess piece destination.")
+  move_error: str = Field(..., description="The error that occurred while trying to execute user's intended move.")
   tutor_answer: str = Field(..., description="The tutor's response to the user's command.")
-  answer: str = Field(..., description="The orchestrator's response to the user's command.")
+  main_answer: str = Field(..., description="The orchestrator's response to the user's command.")
   transcription: Optional[str] = Field(None, description="The transcription of the audio command, if applicable.")
 
 

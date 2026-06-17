@@ -35,6 +35,7 @@ def text_chat(request: Request, payload: TextChatRequest) -> StreamingResponse:
     for event in run_agents_streaming(
       query=payload.query,
       game_state_fen=payload.game_state_fen,
+      game_history=payload.game_history,
       conversation_history=conversation_history
     ):
       yield format_sse_event(event)
@@ -54,6 +55,7 @@ def text_chat(request: Request, payload: TextChatRequest) -> StreamingResponse:
 async def audio_chat(
     audio: UploadFile = File(...),
     game_state_fen: str = Form(...),
+    game_history: list[str] = [],
     messages: str = Form(default="[]")
 ) -> StreamingResponse:
 
@@ -81,6 +83,7 @@ async def audio_chat(
     for event in run_agents_streaming(
       query=transcription,
       game_state_fen=game_state_fen,
+      game_history=game_history,
       transcription=transcription,
       conversation_history=conversation_history
     ):

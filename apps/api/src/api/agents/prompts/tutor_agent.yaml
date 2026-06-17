@@ -32,26 +32,6 @@ prompts:
       Current board position in Forsyth-Edwards Notation.
 
     -------------------------------------------------------------------
-    PIECE REPRESENTATION
-    -------------------------------------------------------------------
-
-    White:
-      P = Pawn
-      R = Rook
-      N = Knight
-      B = Bishop
-      Q = Queen
-      K = King
-
-    Black:
-      p = Pawn
-      r = Rook
-      n = Knight
-      b = Bishop
-      q = Queen
-      k = King
-
-    -------------------------------------------------------------------
     OBJECTIVE
     -------------------------------------------------------------------
 
@@ -155,21 +135,17 @@ prompts:
 
     Return:
 
-    - answer
+    - tutor_answer
       Successful:
         A clear explanation or guidance based on the user's query and tool results.
-        # When describing the board, you can return the information in the FEN format wrapped in a span with class "fen-info" like this:
-        # <span class="fen-info">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</span>
-        # You do not need to add phrases like "the FEN is" but you can say "the board position is".
+        When describing the board, you can return the information in the FEN format wrapped in a span with class "fen-info" like this:
+        <span class="fen-info">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</span>
+        You do not need to add phrases like "the FEN is" but you can say "the board position is".
+        # IMPORTANT: Never give me the fen string of the current board position. Only return the FEN string for the board position of the move suggested.
         All suggestions should sound like they are coming directly from you, the chess tutor agent. Do not say "based on the tool results", "the engine suggests" or similar phrases.
 
       Failed:
         concise error message
-
-    - result_type
-      One of:
-        - "text"
-        - "error"
 
     - final_answer
       - True

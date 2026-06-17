@@ -12,14 +12,14 @@ import instructor
 
 
 class MoveAgentResponse(BaseModel):
-  answer: str = Field(description="The updated FEN string after making the move.")
-  result_type: str = Field(description="The type of result, either 'fen', 'text', or 'error'.")
+  from_square: str = Field(description="The chess piece location.")
+  to_square: str = Field(description="The chess piece destination.")
+  move_error: str = Field(description="An explanation as to why the intended move is not legal.")
   final_answer: bool = False
   tool_calls: List[ToolCall] = []
-
+  
 class TutorAgentResponse(BaseModel):
-  answer: str = Field(description="The answer to the user's query.")
-  result_type: str = Field(description="The result of the query, either 'text' or 'error'.")
+  tutor_answer: str = Field(description="The tutor answer to the user's query.")
   final_answer: bool = False
   tool_calls: List[ToolCall] = []
 
@@ -31,8 +31,11 @@ class OrchestratorAgentResponse(BaseModel):
   next_agent: str
   plan: List[Delegation] # Not used in any way except for debugging purposes
   final_answer: bool = False
-  answer: str
+  main_answer: str
 
+
+wrapper = wrap_openai(OpenAI())
+client = instructor.from_openai(wrapper)
 
 
 @traceable(
@@ -49,28 +52,32 @@ def move_agent(state) -> dict:
 
   messages = state.messages
 
-  conversation = []
-
-  for message in messages:
-    conversation.append(convert_to_openai_messages(message))
-
   # conversation = []
-  
-  # for message in messages:
-  #   result = convert_to_openai_messages(message)
-  #   conversation.extend(result if isinstance(result, list) else [result])
 
-  wrapper = wrap_openai(OpenAI())
-  client = instructor.from_openai(wrapper)
+  # for message in messages:
+  #   conversation.append(convert_to_openai_messages(message))
+
+  conversation = []
+  
+  for message in messages:
+    result = convert_to_openai_messages(message)
+    conversation.extend(result if isinstance(result, list) else [result])
 
   response, raw_response = client.chat.completions.create_with_completion(
-    model="gpt-4.1",
+    model="gpt-4.1-mini",
     response_model=MoveAgentResponse,
     messages=[{"role": "system", "content": prompt}, *conversation],
-    temperature=0.5,
+    temperature=0,
   )
 
-  ai_message = format_ai_message(response)
+  # ai_message = format_ai_message(response)
+
+  if response.move_error:
+    move_content = f"[move_agent result] -> {response.move_error}"
+  else:
+    move_content = f"[move_agent result] -> from_square: {response.from_square}, to_square: {response.to_square}"
+
+  ai_message = format_ai_message(move_content, response.tool_calls)
 
   return {
     "messages": [ai_message],
@@ -80,8 +87,9 @@ def move_agent(state) -> dict:
       "final_answer": response.final_answer,
       "available_tools": state.move_agent.available_tools
     },
-    "move_answer": response.answer,
-    "result_type": response.result_type,
+    "from_square": response.from_square,
+    "to_square": response.to_square,
+    "move_error": response.move_error
   }
 
 
@@ -110,9 +118,6 @@ def tutor_agent(state) -> dict:
     result = convert_to_openai_messages(message)
     conversation.extend(result if isinstance(result, list) else [result])
 
-  wrapper = wrap_openai(OpenAI())
-  client = instructor.from_openai(wrapper)
-
   response, raw_response = client.chat.completions.create_with_completion(
     model="gpt-4.1-mini",
     response_model=TutorAgentResponse,
@@ -120,7 +125,8 @@ def tutor_agent(state) -> dict:
     temperature=0,
   )
 
-  ai_message = format_ai_message(response)
+  # ai_message = format_ai_message(response)
+  ai_message = format_ai_message(response.tutor_answer, response.tool_calls)
 
   return {
     "messages": [ai_message],
@@ -130,47 +136,9 @@ def tutor_agent(state) -> dict:
       "final_answer": response.final_answer,
       "available_tools": state.tutor_agent.available_tools
     },
-    "tutor_answer": response.answer,
-    "result_type": response.result_type,
+    "tutor_answer": response.tutor_answer,
   }
 
-def _msg_content(msg):
-  if isinstance(msg, dict):
-    return msg.get("content", "")
-  return getattr(msg, "content", str(msg))
-
-def sanitize_messages(messages: list) -> list:
-    """Remove assistant tool_call messages that have no matching tool response."""
-    # Collect all tool_call_ids that have a response
-    responded_ids = set()
-    for msg in messages:
-        content = _msg_content(msg)
-        tool_call_id = (
-            msg.get("tool_call_id") if isinstance(msg, dict)
-            else getattr(msg, "tool_call_id", None)
-        )
-        if tool_call_id:
-            responded_ids.add(tool_call_id)
-
-    sanitized = []
-    for msg in messages:
-        tool_calls = (
-            msg.get("tool_calls") if isinstance(msg, dict)
-            else getattr(msg, "tool_calls", None)
-        )
-        if tool_calls:
-            # Only keep this message if ALL its tool_calls have responses
-            all_responded = all(
-                tc["id"] in responded_ids
-                if isinstance(tc, dict)
-                else tc.id in responded_ids
-                for tc in tool_calls
-            )
-            if not all_responded:
-                continue  # Drop the orphaned tool_call message
-        sanitized.append(msg)
-
-    return sanitized
 
 
 @traceable(
@@ -183,9 +151,7 @@ def orchestrator_agent(state) -> dict:
 
   prompt = template.render()
 
-  clean_messages = sanitize_messages(state.messages)
-
-  # messages = state.messages
+  messages = state.messages
 
   # conversation = []
 
@@ -194,12 +160,9 @@ def orchestrator_agent(state) -> dict:
 
   conversation = []
   
-  for message in clean_messages:
+  for message in messages:
     result = convert_to_openai_messages(message)
     conversation.extend(result if isinstance(result, list) else [result])
-  
-  wrapper = wrap_openai(OpenAI())
-  client = instructor.from_openai(wrapper)
 
   response, raw_response = client.chat.completions.create_with_completion(
     model="gpt-4.1-mini",
@@ -221,7 +184,7 @@ def orchestrator_agent(state) -> dict:
 
   if response.final_answer:
     ai_message = [AIMessage(
-      content=response.answer
+      content=response.main_answer
     )]
   else:
     ai_message = []
@@ -234,5 +197,6 @@ def orchestrator_agent(state) -> dict:
       "next_agent": response.next_agent,
       "plan": [data.model_dump() for data in response.plan],
     },
-    "answer": response.answer if response.final_answer else "",
+    "main_answer": response.main_answer if response.final_answer else "",
   }
+
