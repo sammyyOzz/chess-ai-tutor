@@ -161,7 +161,7 @@
   transition: opacity 0.2s;
 }
 
-..input-row button:hover:not(:disabled) {
+.input-row button:hover:not(:disabled) {
   opacity: 0.85;
 }
 

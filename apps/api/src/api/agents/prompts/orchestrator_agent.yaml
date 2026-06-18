@@ -60,3 +60,5 @@ prompts:
     - The main_answer to the user query should be a comprehensive answer that explains the actions that were performed to answer the query.
     - Never set final_answer to true if the plan is not complete.
     - You should output the next_agent field as well as the plan field.
+    - Whenever returning a FEN string, it MUST come in this format <span class="fen-info">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</span>
+    - Do not say things like "current FEN", NEVER mention "FEN", you can say something like "the board state is..." or "the board position is..."

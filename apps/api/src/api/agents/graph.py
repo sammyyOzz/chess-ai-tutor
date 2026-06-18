@@ -70,7 +70,8 @@ def tutor_agent_tool_edge(state) -> str:
     return "end"
 
 def orchestrator_agent_edge(state):
-
+  if state.from_square and state.to_square:
+    return "end"
   if state.orchestrator_agent.iteration > 2:
     return "end"
   elif state.orchestrator_agent.final_answer:

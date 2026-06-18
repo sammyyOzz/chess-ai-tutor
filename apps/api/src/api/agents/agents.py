@@ -41,7 +41,7 @@ client = instructor.from_openai(wrapper)
 @traceable(
   name="move_agent",
   run_type="llm",
-  metadata={"ls_provider": "openai", "model": "gpt-4.1-mini"}
+  metadata={"ls_provider": "openai", "model": "gpt-4.1"}
 )
 def move_agent(state) -> dict:
   template = prompt_template_config("api/agents/prompts/move_agent.yaml", "move_agent")
@@ -64,7 +64,7 @@ def move_agent(state) -> dict:
     conversation.extend(result if isinstance(result, list) else [result])
 
   response, raw_response = client.chat.completions.create_with_completion(
-    model="gpt-4.1-mini",
+    model="gpt-4.1",
     response_model=MoveAgentResponse,
     messages=[{"role": "system", "content": prompt}, *conversation],
     temperature=0,
@@ -96,7 +96,7 @@ def move_agent(state) -> dict:
 @traceable(
   name="tutor_agent",
   run_type="llm",
-  metadata={"ls_provider": "openai", "model": "gpt-4.1-mini"}
+  metadata={"ls_provider": "openai", "model": "gpt-4.1"}
 )
 def tutor_agent(state) -> dict:
   template = prompt_template_config("api/agents/prompts/tutor_agent.yaml", "tutor_agent")
@@ -119,7 +119,7 @@ def tutor_agent(state) -> dict:
     conversation.extend(result if isinstance(result, list) else [result])
 
   response, raw_response = client.chat.completions.create_with_completion(
-    model="gpt-4.1-mini",
+    model="gpt-4.1",
     response_model=TutorAgentResponse,
     messages=[{"role": "system", "content": prompt}, *conversation],
     temperature=0,
@@ -144,7 +144,7 @@ def tutor_agent(state) -> dict:
 @traceable(
   name="orchestrator_agent",
   run_type="llm",
-  metadata={"ls_provider": "openai", "model": "gpt-4.1-mini"}
+  metadata={"ls_provider": "openai", "model": "gpt-4.1"}
 )
 def orchestrator_agent(state) -> dict:
   template = prompt_template_config("api/agents/prompts/orchestrator_agent.yaml", "orchestrator_agent")
@@ -165,7 +165,7 @@ def orchestrator_agent(state) -> dict:
     conversation.extend(result if isinstance(result, list) else [result])
 
   response, raw_response = client.chat.completions.create_with_completion(
-    model="gpt-4.1-mini",
+    model="gpt-4.1",
     response_model=OrchestratorAgentResponse,
     messages=[{"role": "system", "content": prompt}, *conversation],
     temperature=0,

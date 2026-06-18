@@ -1,29 +1,29 @@
 import { createContext, useContext, useRef, useState, ReactNode, useEffect, useCallback } from 'react'
-import { Chess, validateFen } from 'chess.js'
+import { Chess } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
 import type { ChatResponse, Message } from '../types'
 import { sendChatStream, sendAudioChatStream } from '../api'
 
 interface ChessContextType {
-  // Chess game state
-  chessPosition: string
-  game: Chess
-  onPieceDrop: (sourceSquare: Square, targetSquare: Square, _piece: Piece) => boolean
-  makeMove: (from: string, to: string, promotion?: string) => boolean
-  resetGame: () => void
+  // Game state
+  chessPosition: string;
+  game: Chess;
+  onPieceDrop: (fromSquare: Square, toSquare: Square, _piece: Piece) => boolean;
+  makeMove: (from: string, to: string, promotion?: string) => boolean;
+  resetGame: () => void;
 
   // Chat state
-  messages: Message[]
-  loading: boolean
-  streamingContent: string
-  displayedContent: string  // Gradually revealed content for animation
-  thoughtProcess: ThoughtEntry[]
-  sendMessage: (content: string) => Promise<void>
-  sendAudioMessage: (audioBlob: Blob) => Promise<void>
+  messages: Message[];
+  loading: boolean;
+  streamingContent: string;
+  displayedContent: string;
+  thoughtProcess: ThoughtEntry[];
+  sendMessage: (content: string) => Promise<void>;
+  sendAudioMessage: (audioBlob: Blob) => Promise<void>;
 
   // UI state
-  sidebarOpen: boolean
-  setSidebarOpen: (open: boolean) => void
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
 }
 
 interface ThoughtEntry {
@@ -40,11 +40,10 @@ const INITIAL_MESSAGE: Message = {
     "Hello! I'm your chess tutor. Ask me anything — openings, tactics, endgames, or strategy. How can I help you improve your game today?",
 }
 
-// Configuration for streaming animation
 const STREAMING_CONFIG = {
-  baseDelay: 15,      // Base delay between characters in ms
-  randomVariance: 10, // Random variance for natural feel
-  chunkSize: 3,       // Number of characters to add per tick
+  baseDelay: 15,
+  randomVariance: 10,
+  chunkSize: 3,
 }
 
 export function ChessProvider({ children }: { children: ReactNode }) {
@@ -52,18 +51,18 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const game = chessGameRef.current
 
   const [chessPosition, setChessPosition] = useState(game.fen())
-  const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE])
+  const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [streamingContent, setStreamingContent] = useState('')
   const [displayedContent, setDisplayedContent] = useState('')
   const [thoughtProcess, setThoughtProcess] = useState<ThoughtEntry[]>([])
+  const [isInitialMessageAnimating, setIsInitialMessageAnimating] = useState(true)
 
-  // Use refs to capture final response and transcription in callbacks
   const finalResponseRef = useRef<ChatResponse | null>(null)
   const transcriptionRef = useRef<string>('')
+  const initialMessageAnimatedRef = useRef(false)
 
-  // Animation effect for gradual content reveal
   useEffect(() => {
     if (!streamingContent || displayedContent.length >= streamingContent.length) {
       return
@@ -73,7 +72,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     const charsToAdd = Math.min(STREAMING_CONFIG.chunkSize, remaining)
     const nextChunk = streamingContent.slice(displayedContent.length, displayedContent.length + charsToAdd)
 
-    // Calculate delay with some randomness for natural typing effect
     const delay = STREAMING_CONFIG.baseDelay + Math.random() * STREAMING_CONFIG.randomVariance
 
     const timer = setTimeout(() => {
@@ -82,6 +80,23 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
     return () => clearTimeout(timer)
   }, [streamingContent, displayedContent])
+
+  useEffect(() => {
+    if (!initialMessageAnimatedRef.current) {
+      initialMessageAnimatedRef.current = true
+      setStreamingContent(INITIAL_MESSAGE.content)
+    }
+  }, [])
+
+  // Add initial message to messages list once animation completes
+  useEffect(() => {
+    if (isInitialMessageAnimating && displayedContent.length >= INITIAL_MESSAGE.content.length && displayedContent.length > 0) {
+      setMessages([INITIAL_MESSAGE])
+      setDisplayedContent('')
+      setStreamingContent('')
+      setIsInitialMessageAnimating(false)
+    }
+  }, [displayedContent, isInitialMessageAnimating])
 
   const makeRandomMove = () => {
     const possibleMoves = game.moves()
@@ -95,31 +110,25 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setChessPosition(game.fen())
   }
 
-  const onPieceDrop = (sourceSquare: Square, targetSquare: Square, _piece: Piece): boolean => {
-    if (!targetSquare) {
-      return false
-    }
-
+  const makeMove = (from: string, to: string, promotion = 'q'): boolean => {
     try {
-      game.move({
-        from: sourceSquare,
-        to: targetSquare,
-        promotion: 'q',
-      })
-
+      game.move({ from, to, promotion })
       setChessPosition(game.fen())
-      setTimeout(makeRandomMove, 500)
-
       return true
     } catch {
       return false
     }
   }
 
-  const makeMove = (from: string, to: string, promotion = 'q'): boolean => {
+  const onPieceDrop = (fromSquare: Square, toSquare: Square, _piece: Piece): boolean => {
+    if (!toSquare) {
+      return false
+    }
+
     try {
-      game.move({ from, to, promotion })
-      setChessPosition(game.fen())
+      makeMove(fromSquare, toSquare)
+      setTimeout(makeRandomMove, 500)
+
       return true
     } catch {
       return false
@@ -131,27 +140,23 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setChessPosition(game.fen())
   }
 
-  // Helper to check if a string is a valid FEN
-  const isValidFenString = (str: string): boolean => {
-    if (!str || str.length < 20) return false
-    return validateFen(str).ok
-  }
+  const handleResponse = useCallback((response: ChatResponse, updatedMessages: Message[]) => {    
+    const fromSquare = response.from_square
+    const toSquare = response.to_square
+    const aiContentMessage = response.main_answer || response.move_error || response.tutor_answer
 
-  const handleResponse = useCallback((response: ChatResponse, updatedMessages: Message[]) => {
-    console.log("response VAL_RES >>>", response)
-    
-    const moveAnswer = response.move_answer
-    
-    if (isValidFenString(moveAnswer)) {
-      setChessPosition(moveAnswer)
-      game.load(moveAnswer)
-      setTimeout(makeRandomMove, 500)
+    if (fromSquare && toSquare) {
+      const isMoveSuccess = makeMove(fromSquare, toSquare)
+      if (isMoveSuccess) {
+        setTimeout(makeRandomMove, 500)
+      }
+      // TODO: else display error message if makeMove fails
     }
 
-    const assistantMessage: Message = { role: 'assistant', content: response.answer }
+    const assistantMessage: Message = { role: 'assistant', content: aiContentMessage }
     setMessages([...updatedMessages, assistantMessage])
 
-    if (!response.answer) {
+    if (!aiContentMessage) {
       throw new Error('Response is missing an answer field')
     }
   }, [])
@@ -193,11 +198,14 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     finalResponseRef.current = null
 
     try {
+      const messagesToSend = updatedMessages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
+      
       await sendChatStream(
         {
           query: text,
           game_state_fen: chessPosition,
-          messages: updatedMessages,  // Send full conversation history
+          game_history: game.history(),
+          messages: messagesToSend,
         },
         {
           onThought: (agent: string, thoughtContent: string) => {
@@ -248,10 +256,13 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     transcriptionRef.current = ''
 
     try {
+      const messagesToSend = messages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
+      
       await sendAudioChatStream(
         audioBlob,
         chessPosition,
-        messages,  // Send full conversation history
+        game.history(),
+        messagesToSend,
         {
           onTranscription: (transcription: string) => {
             transcriptionRef.current = transcription
@@ -276,7 +287,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
       const transcriptionText = transcriptionRef.current
 
-      // Add transcription as the user's message
       const updatedMessages = transcriptionText
         ? [...messages, { role: 'user', content: transcriptionText } as Message]
         : [...messages]
@@ -313,7 +323,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         messages,
         loading,
         streamingContent,
-        displayedContent,  // Expose gradually revealed content
+        displayedContent,
         thoughtProcess,
         sendMessage,
         sendAudioMessage,

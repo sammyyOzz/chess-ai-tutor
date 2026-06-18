@@ -8,13 +8,16 @@ export interface Message {
 export interface ChatRequest {
   query: string;
   game_state_fen: string;
-  messages?: Message[];  // Full conversation history for context
+  game_history: string[];
+  messages?: Message[];
 }
 
 export interface ChatResponse {
-  move_answer: string;
+  from_square: string;
+  to_square: string;
+  move_error: string;
   tutor_answer: string;
-  answer: string;
+  main_answer: string;
   transcription?: string;
 }
 
@@ -33,9 +36,11 @@ export interface ContentChunk {
 
 export interface FinalChunk {
   type: 'final';
-  move_answer: string;
+  from_square: string;
+  to_square: string;
+  move_error: string;
   tutor_answer: string;
-  answer: string;
+  main_answer: string;
   transcription?: string;
 }
 

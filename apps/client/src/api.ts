@@ -22,11 +22,12 @@ export async function sendChat(chatRequest: ChatRequest): Promise<ChatResponse> 
   }
 }
 
-export async function sendAudioChat(audioBlob: Blob, gameStateFen: string): Promise<ChatResponse> {
+export async function sendAudioChat(audioBlob: Blob, gameStateFen: string, gameHistory: string[]): Promise<ChatResponse> {
   try {
     const formData = new FormData()
     formData.append('audio', audioBlob, 'audio.webm')
     formData.append('game_state_fen', gameStateFen)
+    formData.append('game_history', JSON.stringify(gameHistory))
 
     const response = await fetch(`${API_BASE_URL}/audio-chat`, {
       method: 'POST',
@@ -100,9 +101,11 @@ export async function sendChatStream(
                 break
               case 'final':
                 callbacks.onFinal?.({
-                  move_answer: event.move_answer,
+                  from_square: event.from_square,
+                  to_square: event.to_square,
+                  move_error: event.move_error,
                   tutor_answer: event.tutor_answer,
-                  answer: event.answer,
+                  main_answer: event.main_answer,
                   transcription: event.transcription,
                 })
                 break
@@ -124,13 +127,14 @@ export async function sendChatStream(
 export async function sendAudioChatStream(
   audioBlob: Blob,
   gameStateFen: string,
-  messages: Message[],  // Full conversation history
+  gameHistory: string[],
+  messages: Message[],
   callbacks: StreamCallbacks
 ): Promise<void> {
   const formData = new FormData()
   formData.append('audio', audioBlob, 'audio.webm')
   formData.append('game_state_fen', gameStateFen)
-  // Include conversation history
+  formData.append('game_history', JSON.stringify(gameHistory))
   formData.append('messages', JSON.stringify(messages))
 
   const response = await fetch(`${API_BASE_URL}/audio-chat`, {
@@ -180,9 +184,11 @@ export async function sendAudioChatStream(
                 break
               case 'final':
                 callbacks.onFinal?.({
-                  move_answer: event.move_answer,
+                  from_square: event.from_square,
+                  to_square: event.to_square,
+                  move_error: event.move_error,
                   tutor_answer: event.tutor_answer,
-                  answer: event.answer,
+                  main_answer: event.main_answer,
                   transcription: event.transcription,
                 })
                 break

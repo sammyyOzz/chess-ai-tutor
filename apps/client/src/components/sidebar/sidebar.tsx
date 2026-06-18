@@ -1,6 +1,7 @@
 import { useRef, useEffect, KeyboardEvent as ReactKeyboardEvent, useState } from "react";
 import { useChess } from "../../context/chess-context";
 import "./sidebar.css";
+import { RenderMessage } from "./render-message";
 
 function getAgentDisplayName(agent: string): string {
   switch (agent) {
@@ -30,7 +31,7 @@ export function Sidebar() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+  }, [messages, loading, thoughtProcess, displayedContent]);
 
   const handleSendMessage = async () => {
     if (!input.trim() || loading) return;
@@ -163,14 +164,7 @@ export function Sidebar() {
             {messages.map((msg, idx) => (
               <div key={idx} className={`message ${msg.role}`}>
                 <div className="bubble">
-                  {msg.content}
-                  {/* {msg.type === "fen" ? (
-                    <pre style={{ fontFamily: "monospace", lineHeight: "1.4" }}>
-                      {msg.content}
-                    </pre>
-                  ) : (
-                    msg.content
-                  )} */}
+                  <RenderMessage content={msg.content} />
                 </div>
               </div>
             ))}
@@ -191,8 +185,7 @@ export function Sidebar() {
               </div>
             )}
 
-            {/* Show streaming content - using displayedContent for gradual reveal effect */}
-            {loading && displayedContent && (
+            {displayedContent && (
               <div className="message assistant">
                 <div className="bubble streaming-bubble">
                   {displayedContent}
