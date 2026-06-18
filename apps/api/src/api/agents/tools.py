@@ -63,7 +63,11 @@ def get_legal_moves(fen: str) -> dict:
       "captured_square": captured_square,
     })
   
-  return {"legal_moves": legal_moves, "total": len(legal_moves)}
+  return {
+    "legal_moves": legal_moves,
+    "total": len(legal_moves),
+    "is_check": board.is_check(),
+  }
 
 
 def get_best_move(fen: str) -> dict:

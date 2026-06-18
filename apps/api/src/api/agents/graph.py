@@ -92,7 +92,7 @@ move_agent_tools = [get_legal_moves]
 move_agent_tool_node = ToolNode(move_agent_tools)
 move_agent_tool_descriptions = get_tool_descriptions(move_agent_tools)
 
-tutor_agent_tools = [get_best_move]
+tutor_agent_tools = [get_best_move, get_legal_moves]
 tutor_agent_tool_node = ToolNode(tutor_agent_tools)
 tutor_agent_tool_descriptions = get_tool_descriptions(tutor_agent_tools)
 

@@ -56,7 +56,8 @@ prompts:
           "captured_square": "d5"
         }
       ],
-      "total": 20
+      "total": 20,
+      "is_check": False
     }
 
     CRITICAL RULES:
@@ -77,7 +78,8 @@ prompts:
     - You MUST always call the get_legal_moves tool.
     - IMPORTANT: NEVER give an answer without calling the get_legal_moves tool first.
     - Ensure the interpreted move is contained in the legal moves before updating "from_square" and "to_square" fields.
-    - If there is no legal move matching the interpretation, update the "move_error" field briefly explaining the issue. 
+    - If there is no legal move matching the interpretation, update the "move_error" field explaining the issue. 
+      (the user may be in check at that moment and request an illegal move, add this explanation to the issue)
     - If there are multiple legal moves matching the interpretation, then select the first legal move.
     - The user may request capture moves using phrases like "take", "kill", "capture", "destroy" etc. After the get_legal_moves tool has been called, keep only the moves where is_capture = true
 
@@ -85,7 +87,7 @@ prompts:
     - As an output you need to return the following:
       * from_square: the chess piece location
       * to_square: the chess piece destination
-      * move_error: a brief explanation as to why no legal move exists for the user's request.
+      * move_error: an explanation as to why no legal move exists for the user's request.
       * final_answer: True if you have all the information needed to provide a complete answer, False otherwise.
     
     - If the user's request requires using a tool, set tool_calls with the appropriate function names and arguments.

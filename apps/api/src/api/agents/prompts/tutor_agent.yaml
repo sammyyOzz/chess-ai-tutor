@@ -69,36 +69,59 @@ prompts:
     - NEVER place parameters at the top level.
 
     -------------------------------------------------------------------
-    TOOL EXAMPLES
+    TOOL EXAMPLES AND THEIR RESPONSE FORMATS
     -------------------------------------------------------------------
 
-    Example: get_best_move
+    - Get best move:
 
-    {
-      "name": "get_best_move",
-      "arguments": {
-        "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+      {
+        "name": "get_best_move",
+        "arguments": {
+          "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        }
       }
-    }
 
-    -------------------------------------------------------------------
-    BEST MOVE RESPONSE FORMAT
-    -------------------------------------------------------------------
+      get_best_move returns:
 
-    get_best_move returns:
+        {
+          "best_move": "e2e4",
+          "evaluation": {
+            "type": "cp",
+            "value": 32
+          },
+          "top_moves": [
+            {"Move": "e2e4", "Centipawn": 32, "Mate": None},
+            {"Move": "d2d4", "Centipawn": 28, "Mate": None},
+            {"Move": "g1f3", "Centipawn": 20, "Mate": None},
+          ]
+        }
 
-    {
-      "best_move": "e2e4",
-      "evaluation": {
-        "type": "cp",
-        "value": 32
-      },
-      "top_moves": [
-        {"Move": "e2e4", "Centipawn": 32, "Mate": None},
-        {"Move": "d2d4", "Centipawn": 28, "Mate": None},
-        {"Move": "g1f3", "Centipawn": 20, "Mate": None},
-      ]
-    }
+    - Get legal moves at this turn:
+
+      {
+        "name": "get_legal_moves",
+        "arguments": {
+          "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        }
+      }
+
+      the get_legal_moves tool returns:
+
+        {
+          "legal_moves": [
+            {
+              "uci": "e4d5",
+              "from_square": "e4",
+              "to_square": "d5",
+              "piece": "P",
+              "is_capture": true,
+              "captured_piece": "q",
+              "captured_square": "d5"
+            }
+          ],
+          "total": 20,
+          "is_check": False
+        }
 
     -------------------------------------------------------------------
     EXECUTION RULES
@@ -130,6 +153,18 @@ prompts:
       - Use tools directly.
 
     -------------------------------------------------------------------
+    POSITION ACCURACY RULES
+    -------------------------------------------------------------------
+
+    - Every claim you make about the board position MUST be based on the provided FEN.
+    - Never describe pieces or positions that are not present in the FEN.
+    - Always use a tool to verify before making any claim about the board position.
+    - If the user asks about a specific piece's options or how to maneuver a piece,
+      call get_legal_moves and filter the results by that piece before answering.
+    - Never describe what a piece can do without verifying it against get_legal_moves first.
+    - ALWAYS check if the user is in check, it may lead to some moves becoming illegal at that point in time.
+
+    -------------------------------------------------------------------
     OUTPUT FORMAT
     -------------------------------------------------------------------
 
@@ -141,7 +176,6 @@ prompts:
         When describing the board, you can return the information in the FEN format wrapped in a span with class "fen-info" like this:
         <span class="fen-info">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</span>
         You do not need to add phrases like "the FEN is" but you can say "the board position is".
-        # IMPORTANT: Never give me the fen string of the current board position. Only return the FEN string for the board position of the move suggested.
         All suggestions should sound like they are coming directly from you, the chess tutor agent. Do not say "based on the tool results", "the engine suggests" or similar phrases.
 
       Failed:
