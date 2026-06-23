@@ -70,8 +70,6 @@ def move_agent(state) -> dict:
     temperature=0,
   )
 
-  # ai_message = format_ai_message(response)
-
   if response.move_error:
     move_content = f"[move_agent result] -> {response.move_error}"
   else:
@@ -125,8 +123,9 @@ def tutor_agent(state) -> dict:
     temperature=0,
   )
 
-  # ai_message = format_ai_message(response)
-  ai_message = format_ai_message(response.tutor_answer, response.tool_calls)
+  content = f"[tutor_agent result] -> {response.tutor_answer}"
+  
+  ai_message = format_ai_message(content, response.tool_calls)
 
   return {
     "messages": [ai_message],

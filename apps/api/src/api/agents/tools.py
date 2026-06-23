@@ -89,3 +89,56 @@ def get_best_move(fen: str) -> dict:
     "evaluation": evaluation,       # e.g. {"type": "cp", "value": 32}
     "top_moves": top_moves,         # top 3 moves with evaluations
   }
+
+def compare_moves(fen: str, moves: list[str]) -> dict:
+  """Compare multiple moves and rank them by engine evaluation."""
+
+  board = chess.Board(fen)
+  results = []
+
+  for uci in moves:
+    try:
+      move = chess.Move.from_uci(uci)
+      if move not in board.legal_moves:
+        results.append({
+          "move": uci,
+          "legal": False,
+          "evaluation": None,
+          "mate": None,
+        })
+        continue
+
+      board.push(move)
+      fen_after = board.fen()
+      board.pop()
+
+      analysis = get_best_move(fen_after)
+      evaluation = analysis.get("evaluation", {})
+
+      # Flip the evaluation since get_best_move evaluates from the opponent's perspective
+      cp = evaluation.get("value")
+      if evaluation.get("type") == "cp" and cp is not None:
+        cp = -cp
+
+      results.append({
+        "move": uci,
+        "legal": True,
+        "evaluation": cp,
+        "mate": -evaluation.get("value") if evaluation.get("type") == "mate" else None,
+      })
+
+    except Exception as e:
+      results.append({
+        "move": uci,
+        "legal": False,
+        "evaluation": None,
+        "mate": None,
+        "error": str(e)
+      })
+
+  results.sort(key=lambda x: (
+    x["evaluation"] is None,
+    -(x["evaluation"] or 0)
+  ))
+
+  return {"comparisons": results}

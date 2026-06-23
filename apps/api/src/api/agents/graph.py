@@ -4,7 +4,7 @@ from typing import List, Dict, Any, Annotated
 from operator import add
 from langgraph.graph import StateGraph, START, END
 from langgraph.prebuilt import ToolNode
-from api.agents.tools import get_best_move, update_fen, get_legal_moves
+from api.agents.tools import get_best_move, get_legal_moves, compare_moves
 from api.agents.utils.utils import get_tool_descriptions
 from api.agents.utils.chess import fen_to_piece_map
 from api.agents.agents import move_agent, orchestrator_agent, tutor_agent
@@ -62,7 +62,7 @@ def tutor_agent_tool_edge(state) -> str:
 
   if state.tutor_agent.final_answer:
     return "end"
-  elif state.tutor_agent.iteration > 1:
+  elif state.tutor_agent.iteration > 2:
     return "end"
   elif len(state.tutor_agent.tool_calls) > 0:
     return "tools"
@@ -79,6 +79,10 @@ def orchestrator_agent_edge(state):
   elif state.orchestrator_agent.next_agent == "move_agent":
     return "move_agent"
   elif state.orchestrator_agent.next_agent == "tutor_agent":
+
+    if state.tutor_agent.final_answer:
+      return "end"
+
     return "tutor_agent"
   else:
     return "end"
@@ -92,7 +96,7 @@ move_agent_tools = [get_legal_moves]
 move_agent_tool_node = ToolNode(move_agent_tools)
 move_agent_tool_descriptions = get_tool_descriptions(move_agent_tools)
 
-tutor_agent_tools = [get_best_move, get_legal_moves]
+tutor_agent_tools = [get_best_move, get_legal_moves, compare_moves]
 tutor_agent_tool_node = ToolNode(tutor_agent_tools)
 tutor_agent_tool_descriptions = get_tool_descriptions(tutor_agent_tools)
 
@@ -146,7 +150,8 @@ def run_agents(query: str, game_state_fen: str, game_history: list[str]) -> dict
   content = {
     "query": query,
     "fen": game_state_fen,
-    "game_history": game_history
+    "game_history": game_history,
+    "piece_map": fen_to_piece_map(game_state_fen)
   }
 
   content_as_string = json.dumps(content)
@@ -203,7 +208,8 @@ def run_agents_streaming(
   content = {
     "query": query,
     "fen": game_state_fen,
-    "game_history": game_history
+    "game_history": game_history,
+    "piece_map": fen_to_piece_map(game_state_fen)
   }
 
   content_as_string = json.dumps(content)

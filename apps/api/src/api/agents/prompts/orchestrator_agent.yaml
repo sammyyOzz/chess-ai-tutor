@@ -50,6 +50,8 @@ prompts:
     - If you see "[move_agent result]" anywhere in the conversation history, 
     the move has already been executed. You MUST set final_answer=true and next_agent="" 
     immediately. Do NOT call move_agent again under any circumstances.
+    - If you see "[tutor_agent result]" anywhere in the conversation history,
+    the tutor has already answered. You MUST use that for the needed information. Do NOT call tutor_agent again under any circumstances.
 
     Additional instructions:
 

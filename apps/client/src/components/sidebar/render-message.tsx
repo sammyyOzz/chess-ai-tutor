@@ -1,4 +1,3 @@
-import { useRef } from "react"
 import { Chess } from "chess.js"
 
 interface RenderMessageProps {
@@ -13,11 +12,18 @@ const pieceMap: Record<string, string> = {
 const files = ["a", "b", "c", "d", "e", "f", "g", "h"]
 const CELL = "28px"
 
-const ChessBoard = ({ game }: { game: Chess }) => {
+const ChessBoard = ({ fen }: { fen: string }) => {
+  const game = new Chess()
+  try {
+    game.load(fen)
+  } catch {
+    return null
+  }
+
   const board = game.board()
 
   return (
-    <div style={{ fontFamily: "monospace", display: "inline-block", marginTop: "10px" }}>
+    <div style={{ fontFamily: "monospace", display: "inline-block", marginTop: "10px", marginBottom: "10px" }}>
       {board.map((row, rowIndex) => (
         <div key={rowIndex} style={{ display: "flex", alignItems: "center" }}>
           <span style={{ width: "20px", textAlign: "right", marginRight: "6px", color: "#a0a0a0", userSelect: "none" }}>
@@ -54,30 +60,37 @@ const ChessBoard = ({ game }: { game: Chess }) => {
 }
 
 export function RenderMessage({ content }: RenderMessageProps) {
-  const chessGameRef = useRef(new Chess())
-  const game = chessGameRef.current
+  const fenPattern = /<span class="fen-info">(.*?)<\/span>/g
 
-  const fenPattern = /<span class="fen-info">(.*?)<\/span>/
-  const match = content.match(fenPattern)
+  const parts: React.ReactNode[] = []
+  let lastIndex = 0
+  let match
 
-  let hasBoard = false
-
-  if (match) {
-    const fen = match[1]
-    try {
-      game.load(fen)
-      hasBoard = true
-    } catch {
-      hasBoard = false
+  while ((match = fenPattern.exec(content)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(
+        <span key={lastIndex} style={{ whiteSpace: "pre-wrap" }}>
+          {content.slice(lastIndex, match.index)}
+        </span>
+      )
     }
+
+    parts.push(
+      <div key={match.index}>
+        <ChessBoard fen={match[1]} />
+      </div>
+    )
+
+    lastIndex = match.index + match[0].length
   }
 
-  const displayContent = content.replace(fenPattern, "").replace(/\s*[.,]\s*$/, "").trim()
+  if (lastIndex < content.length) {
+    parts.push(
+      <span key={lastIndex} style={{ whiteSpace: "pre-wrap" }}>
+        {content.slice(lastIndex)}
+      </span>
+    )
+  }
 
-  return (
-    <div>
-      <span>{displayContent}</span>
-      {hasBoard && <ChessBoard game={game} />}
-    </div>
-  )
+  return <div>{parts}</div>
 }
