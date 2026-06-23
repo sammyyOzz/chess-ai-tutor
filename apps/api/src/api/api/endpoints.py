@@ -1,8 +1,9 @@
 from fastapi import Request, APIRouter, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
-from api.api.models import TextChatRequest, AudioChatRequest, ChatResponse
+from api.api.models import TextChatRequest, AudioChatRequest, ChatResponse, ComputerMoveRequest, ComputerMoveResponse
 from api.agents.graph import run_agents, run_agents_streaming
 from api.agents.utils.transcribe import transcribe_audio
+from api.agents.tools import get_best_move
 
 import json
 import logging
@@ -98,6 +99,12 @@ async def audio_chat(
       "X-Accel-Buffering": "no"
     }
   )
+
+@agent_router.post("/computer-move")
+def computer_move(request: Request, payload: ComputerMoveRequest) -> ComputerMoveResponse:
+  best_move = get_best_move(payload.game_state_fen)
+
+  return best_move
 
 
 api_router = APIRouter()

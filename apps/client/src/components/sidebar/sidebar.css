@@ -130,7 +130,7 @@
 .input-row textarea {
   flex: 1;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: 30px;
   border: 1px solid #0f3460;
   background: #1a1a2e;
   color: #e0e0e0;
@@ -139,6 +139,11 @@
   outline: none;
   font-family: inherit;
   transition: border-color 0.2s;
+  scrollbar-width: none; /* Firefox */
+}
+
+.input-row textarea::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Edge */
 }
 
 .input-row textarea:focus {
@@ -150,8 +155,8 @@
 }
 
 .input-row button {
-  padding: 10px 20px;
-  border-radius: 10px;
+  padding: 12px;
+  border-radius: 50%;
   border: none;
   background: #e2b96f;
   color: #1a1a2e;
@@ -179,6 +184,11 @@
 .input-row button.cancel {
   background: #57606f;
   color: #fff;
+}
+
+.input-row img {
+  height: 20px;
+  width: 20px;
 }
 
 @keyframes pulse {

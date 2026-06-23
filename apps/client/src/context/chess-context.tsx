@@ -2,7 +2,9 @@ import { createContext, useContext, useRef, useState, ReactNode, useEffect, useC
 import { Chess } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
 import type { ChatResponse, Message } from '../types'
-import { sendChatStream, sendAudioChatStream } from '../api'
+import { sendChatStream, sendAudioChatStream, computerMove } from '../api'
+import { getTurnFromFen } from '../utils'
+
 
 interface ChessContextType {
   // Game state
@@ -11,6 +13,7 @@ interface ChessContextType {
   onPieceDrop: (fromSquare: Square, toSquare: Square, _piece: Piece) => boolean;
   makeMove: (from: string, to: string, promotion?: string) => boolean;
   resetGame: () => void;
+  isComputerMoveLoading: boolean;
 
   // Chat state
   messages: Message[];
@@ -58,10 +61,13 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const [displayedContent, setDisplayedContent] = useState('')
   const [thoughtProcess, setThoughtProcess] = useState<ThoughtEntry[]>([])
   const [isInitialMessageAnimating, setIsInitialMessageAnimating] = useState(true)
+  const [isComputerMoveLoading, setIsComputerMoveLoading] = useState(false)
 
   const finalResponseRef = useRef<ChatResponse | null>(null)
   const transcriptionRef = useRef<string>('')
   const initialMessageAnimatedRef = useRef(false)
+
+  const turn = getTurnFromFen(game.fen());
 
   useEffect(() => {
     if (!streamingContent || displayedContent.length >= streamingContent.length) {
@@ -98,17 +104,29 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }, [displayedContent, isInitialMessageAnimating])
 
-  const makeRandomMove = () => {
-    const possibleMoves = game.moves()
+  useEffect(() => {
+    if (turn === "w") return;
 
-    if (game.isGameOver()) {
-      return
+    const makeComputerMove = async () => {
+      if (game.isGameOver()) {
+        return
+      }
+
+      setIsComputerMoveLoading(true);
+
+      const res = await computerMove({ game_state_fen: chessPosition });
+
+      const fromSquare = `${res.best_move[0]}${res.best_move[1]}`;
+      const toSquare = `${res.best_move[2]}${res.best_move[3]}`;
+
+      makeMove(fromSquare, toSquare);
+
+      setIsComputerMoveLoading(false);
     }
 
-    const randomMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)]
-    game.move(randomMove)
-    setChessPosition(game.fen())
-  }
+    makeComputerMove()
+  }, [turn])
+
 
   const makeMove = (from: string, to: string, promotion = 'q'): boolean => {
     try {
@@ -120,15 +138,14 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  
+
   const onPieceDrop = (fromSquare: Square, toSquare: Square, _piece: Piece): boolean => {
-    if (!toSquare) {
-      return false
-    }
+    if (isComputerMoveLoading) return false
+    if (!toSquare) return false
 
     try {
       makeMove(fromSquare, toSquare)
-      setTimeout(makeRandomMove, 500)
-
       return true
     } catch {
       return false
@@ -147,10 +164,10 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
     if (fromSquare && toSquare) {
       const isMoveSuccess = makeMove(fromSquare, toSquare)
-      if (isMoveSuccess) {
-        setTimeout(makeRandomMove, 500)
+      
+      if (!isMoveSuccess) {
+        // TODO: display error message if makeMove fails
       }
-      // TODO: else display error message if makeMove fails
     }
 
     const assistantMessage: Message = { role: 'assistant', content: aiContentMessage }
@@ -320,6 +337,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         onPieceDrop,
         makeMove,
         resetGame,
+        isComputerMoveLoading,
         messages,
         loading,
         streamingContent,

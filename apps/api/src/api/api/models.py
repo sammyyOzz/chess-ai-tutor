@@ -60,3 +60,21 @@ class ErrorChunk(BaseModel):
   """An error chunk if something goes wrong."""
   type: Literal["error"] = "error"
   message: str = Field(..., description="Error message")
+
+
+class ComputerMoveRequest(BaseModel):
+  game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
+
+class EvaluationType(BaseModel):
+  type: str
+  value: int
+
+class TopMove(BaseModel):
+  Move: str
+  Centipawn: Optional[int] = None
+  Mate: Optional[int] = None
+
+class ComputerMoveResponse(BaseModel):
+  best_move: str
+  evaluation: EvaluationType
+  top_moves: List[TopMove]

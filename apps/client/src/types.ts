@@ -21,6 +21,28 @@ export interface ChatResponse {
   transcription?: string;
 }
 
+export interface ComputerMoveRequest {
+  game_state_fen: string;
+}
+
+interface EvaluationType {
+  type: string
+  value: number
+}
+
+interface TopMove {
+  Move: string
+  Centipawn: number | null
+  Mate: number | null
+}
+
+export interface ComputerMoveResponse {
+  best_move: string
+  evaluation: EvaluationType
+  top_moves: TopMove[]
+}
+
+
 // Streaming chunk types
 
 export interface ThoughtChunk {

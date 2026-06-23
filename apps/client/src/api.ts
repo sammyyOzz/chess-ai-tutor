@@ -1,4 +1,4 @@
-import type { ChatResponse, ChatRequest, StreamChunk, Message } from './types'
+import type { ChatResponse, ChatRequest, StreamChunk, Message, ComputerMoveResponse, ComputerMoveRequest } from './types'
 
 const API_BASE_URL = 'http://localhost:8000/agent'
 
@@ -204,5 +204,25 @@ export async function sendAudioChatStream(
     }
   } finally {
     reader.releaseLock()
+  }
+}
+
+export async function computerMove(computerMoveRequest: ComputerMoveRequest): Promise<ComputerMoveResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/computer-move`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(computerMoveRequest),
+    })
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`)
+    }
+
+    return await response.json()
+  } catch (error) {
+    throw new Error(`API error: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
 }

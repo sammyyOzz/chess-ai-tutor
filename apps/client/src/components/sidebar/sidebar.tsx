@@ -1,26 +1,44 @@
-import { useRef, useEffect, KeyboardEvent as ReactKeyboardEvent, useState } from "react";
+import {
+  useRef,
+  useEffect,
+  KeyboardEvent as ReactKeyboardEvent,
+  useState,
+} from "react";
 import { useChess } from "../../context/chess-context";
-import "./sidebar.css";
 import { RenderMessage } from "./render-message";
+import "./sidebar.css";
+import micIconPng from "../../assets/icons/mic-fill.png";
+import sendIconPng from "../../assets/icons/send-ins-fill.png";
 
 function getAgentDisplayName(agent: string): string {
   switch (agent) {
-    case 'orchestrator_agent':
-      return 'Orchestrator';
-    case 'move_agent':
-      return 'Move Agent';
-    case 'tutor_agent':
-      return 'Tutor Agent';
-    case 'transcription':
-      return 'Transcription';
+    case "orchestrator_agent":
+      return "Orchestrator";
+    case "move_agent":
+      return "Move Agent";
+    case "tutor_agent":
+      return "Tutor Agent";
+    case "transcription":
+      return "Transcription";
     default:
-      return agent.replace(/_/g, ' ');
+      return agent.replace(/_/g, " ");
   }
 }
 
 export function Sidebar() {
-  const { messages, loading, displayedContent, streamingContent, thoughtProcess, sendMessage, sendAudioMessage, sidebarOpen, setSidebarOpen } =
-    useChess();
+  const {
+    messages,
+    loading,
+    displayedContent,
+    streamingContent,
+    thoughtProcess,
+    isComputerMoveLoading,
+    sendMessage,
+    sendAudioMessage,
+    sidebarOpen,
+    setSidebarOpen,
+  } = useChess();
+
   const [input, setInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -98,37 +116,37 @@ export function Sidebar() {
   const startRecording = async (mode: "manual" | "hold" = "manual") => {
     if (loading || isRecording) return;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const mediaRecorder = new MediaRecorder(stream)
-      mediaRecorderRef.current = mediaRecorder
-      audioChunksRef.current = []
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
 
       mediaRecorder.ondataavailable = (e: BlobEvent) => {
-        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data)
-      }
+        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
 
       shouldSendRef.current = true;
       recordingStartedBySpaceRef.current = mode === "hold";
 
       mediaRecorder.onstop = async () => {
         if (shouldSendRef.current) {
-          const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' })
+          const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
           try {
-            await sendAudioMessage(blob)
+            await sendAudioMessage(blob);
           } catch (err) {
-            console.error('Error sending audio message', err)
+            console.error("Error sending audio message", err);
           }
         }
-        stream.getTracks().forEach((t) => t.stop())
-      }
+        stream.getTracks().forEach((t) => t.stop());
+      };
 
-      mediaRecorder.start()
-      setIsRecording(true)
+      mediaRecorder.start();
+      setIsRecording(true);
     } catch (err) {
-      console.error('Microphone error', err)
-      alert('Could not access microphone.')
+      console.error("Microphone error", err);
+      alert("Could not access microphone.");
     }
-  }
+  };
 
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
@@ -137,7 +155,7 @@ export function Sidebar() {
       setIsRecording(false);
       recordingStartedBySpaceRef.current = false;
     }
-  }
+  };
 
   const cancelRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
@@ -146,7 +164,7 @@ export function Sidebar() {
       setIsRecording(false);
       recordingStartedBySpaceRef.current = false;
     }
-  }
+  };
 
   return (
     <div className={`sidebar ${sidebarOpen ? "open" : "closed"}`}>
@@ -175,9 +193,16 @@ export function Sidebar() {
                 <div className="bubble thought-bubble">
                   <div className="thoughts">
                     {thoughtProcess.map((thought, idx) => (
-                      <div key={idx} className={`thought thought-${thought.agent}`}>
-                        <span className="thought-agent">{getAgentDisplayName(thought.agent)}:</span>
-                        <span className="thought-content">{thought.content}</span>
+                      <div
+                        key={idx}
+                        className={`thought thought-${thought.agent}`}
+                      >
+                        <span className="thought-agent">
+                          {getAgentDisplayName(thought.agent)}:
+                        </span>
+                        <span className="thought-content">
+                          {thought.content}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -214,28 +239,32 @@ export function Sidebar() {
               onKeyDown={handleKeyDown}
               placeholder="Ask your chess tutor…"
               rows={1}
-              disabled={loading || isRecording}
+              disabled={loading || isRecording || isComputerMoveLoading}
             />
             <button
-              onClick={isRecording
-                ? recordingStartedBySpaceRef.current
-                  ? cancelRecording
-                  : stopRecording
-                : () => startRecording('manual')}
-              disabled={loading}
-              className={isRecording ? 'recording' : ''}
-              title={isRecording
-                ? recordingStartedBySpaceRef.current
-                  ? 'Cancel recording'
-                  : 'Stop and send recording'
-                : 'Record audio'}
+              onClick={
+                isRecording
+                  ? recordingStartedBySpaceRef.current
+                    ? cancelRecording
+                    : stopRecording
+                  : () => startRecording("manual")
+              }
+              disabled={loading || isComputerMoveLoading}
+              className={isRecording ? "recording" : ""}
+              title={
+                isRecording
+                  ? recordingStartedBySpaceRef.current
+                    ? "Cancel recording"
+                    : "Stop and send recording"
+                  : "Record audio"
+              }
             >
-              {isRecording ? '⏹' : '🎤'}
+              {isRecording ? "⏹" : <img src={micIconPng} alt="" />}
             </button>
             {isRecording && (
               <button
                 onClick={cancelRecording}
-                disabled={loading}
+                disabled={loading || isComputerMoveLoading}
                 className="cancel"
                 title="Cancel recording"
               >
@@ -244,9 +273,9 @@ export function Sidebar() {
             )}
             <button
               onClick={handleSendMessage}
-              disabled={loading || !input.trim() || isRecording}
+              disabled={loading || isComputerMoveLoading || !input.trim() || isRecording}
             >
-              Send
+              <img src={sendIconPng} alt="" />
             </button>
           </div>
         </>
