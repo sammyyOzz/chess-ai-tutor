@@ -1,6 +1,9 @@
 import chess
 from stockfish import Stockfish
 import os
+import json
+from api.utils.redis import redis_client
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
 def update_fen(fen: str, from_square: str, to_square: str, promotion: str | None = None) -> str:
@@ -142,3 +145,89 @@ def compare_moves(fen: str, moves: list[str]) -> dict:
   ))
 
   return {"comparisons": results}
+
+
+def get_cached_analysis(game_id: str) -> dict | None:
+    cached = redis_client.get(f"analysis:{game_id}")
+    if cached:
+      return json.loads(cached)
+    return None
+
+def analyze_game_history(moves: list[str], game_id: str = None) -> dict:
+  """Analyze each move in the game history and flag mistakes or blunders."""
+
+  already_analyzed = 0
+  cached_analysis = []
+
+  if game_id:
+    cached = get_cached_analysis(game_id)
+    if cached:
+      cached_analysis = cached.get("analysis", [])
+      already_analyzed = len(cached_analysis)
+      if already_analyzed >= len(moves):
+        return cached
+
+  board = chess.Board()
+  for i in range(already_analyzed):
+    board.push(chess.Move.from_uci(moves[i]))
+
+  positions = []
+  for move_uci in moves[already_analyzed:]:
+    fen_before = board.fen()
+    move = chess.Move.from_uci(move_uci)
+    board.push(move)
+    fen_after = board.fen()
+    positions.append({
+      "move": move_uci,
+      "fen_before": fen_before,
+      "fen_after": fen_after,
+    })
+
+  def evaluate_position(pos):
+    best_before = get_best_move(pos["fen_before"])
+    best_after = get_best_move(pos["fen_after"])
+    return {
+      "move": pos["move"],
+      "best_before": best_before,
+      "best_after": best_after,
+    }
+
+  evaluations = {}
+  if positions:
+    with ThreadPoolExecutor(max_workers=8) as executor:
+      futures = {executor.submit(evaluate_position, pos): pos for pos in positions}
+      for future in as_completed(futures):
+        result = future.result()
+        evaluations[result["move"]] = result
+
+  new_analysis = []
+  for pos in positions:
+    ev = evaluations[pos["move"]]
+    best_move = ev["best_before"].get("best_move")
+    best_eval = ev["best_before"].get("evaluation", {}).get("value", 0)
+    eval_after = ev["best_after"].get("evaluation", {}).get("value", 0)
+    eval_after_flipped = -eval_after
+    loss = eval_after_flipped - best_eval
+
+    if loss <= -300:
+      classification = "blunder"
+    elif loss <= -150:
+      classification = "mistake"
+    elif loss <= -50:
+      classification = "inaccuracy"
+    else:
+      classification = "good"
+
+    new_analysis.append({
+      "move": pos["move"],
+      "best_move": best_move,
+      "classification": classification,
+      "eval_loss": loss,
+    })
+
+  full_analysis = cached_analysis + new_analysis
+
+  if game_id:
+    redis_client.set(f"analysis:{game_id}", json.dumps({"analysis": full_analysis}))
+
+  return {"analysis": full_analysis}

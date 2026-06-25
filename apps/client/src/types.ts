@@ -6,6 +6,7 @@ export interface Message {
 }
 
 export interface ChatRequest {
+  game_id: string;
   query: string;
   game_state_fen: string;
   game_history: string[];
@@ -72,3 +73,14 @@ export interface ErrorChunk {
 }
 
 export type StreamChunk = ThoughtChunk | ContentChunk | FinalChunk | ErrorChunk;
+
+export interface VerboseHistoryItem {
+  before: string;
+  after: string;
+  color: 'w' | 'b',
+  piece: string,
+  from: string;
+  to: string;
+  san: string;
+  lan: string;
+}

@@ -100,7 +100,8 @@ def tutor_agent(state) -> dict:
   template = prompt_template_config("api/agents/prompts/tutor_agent.yaml", "tutor_agent")
 
   prompt = template.render(
-    available_tools=state.tutor_agent.available_tools
+    available_tools=state.tutor_agent.available_tools,
+    game_id=state.game_id
   )
 
   messages = state.messages
@@ -124,7 +125,7 @@ def tutor_agent(state) -> dict:
   )
 
   content = f"[tutor_agent result] -> {response.tutor_answer}"
-  
+
   ai_message = format_ai_message(content, response.tool_calls)
 
   return {

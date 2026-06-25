@@ -113,6 +113,27 @@ prompts:
         ]
       }
 
+    - Analyze Game History:
+
+    {
+      "name": "analyze_game_history",
+      "arguments": {
+        "moves": ["a2a4", "d2d4", "g1f3"],
+        "game_id": "abc123"
+      }
+    }
+
+    analyze_game_history returns:
+      {
+        'analysis': [
+          {'move': 'h2h3', 'best_move': 'd2d4', 'classification': 'good', 'eval_loss': -49},
+          {'move': 'h3h4', 'best_move': 'c2c4', 'classification': 'inaccuracy', 'eval_loss': -149},
+        ]
+      }
+
+    Additional information:
+    - Game ID: {{ game_id }}
+
     CRITICAL RULES:
     - If tool_calls has values, final_answer MUST be false
     (You cannot call tools and exit the graph in the same response)

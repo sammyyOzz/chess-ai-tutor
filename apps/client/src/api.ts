@@ -1,10 +1,10 @@
 import type { ChatResponse, ChatRequest, StreamChunk, Message, ComputerMoveResponse, ComputerMoveRequest } from './types'
 
-const API_BASE_URL = 'http://localhost:8000/agent'
+const API_BASE_URL = 'http://localhost:8000'
 
 export async function sendChat(chatRequest: ChatRequest): Promise<ChatResponse> {
   try {
-    const response = await fetch(`${API_BASE_URL}/text-chat`, {
+    const response = await fetch(`${API_BASE_URL}/agent/text-chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -29,7 +29,7 @@ export async function sendAudioChat(audioBlob: Blob, gameStateFen: string, gameH
     formData.append('game_state_fen', gameStateFen)
     formData.append('game_history', JSON.stringify(gameHistory))
 
-    const response = await fetch(`${API_BASE_URL}/audio-chat`, {
+    const response = await fetch(`${API_BASE_URL}/agent/audio-chat`, {
       method: 'POST',
       body: formData,
     })
@@ -58,7 +58,7 @@ export async function sendChatStream(
   chatRequest: ChatRequest,
   callbacks: StreamCallbacks
 ): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/text-chat`, {
+  const response = await fetch(`${API_BASE_URL}/agent/text-chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -126,6 +126,7 @@ export async function sendChatStream(
 
 export async function sendAudioChatStream(
   audioBlob: Blob,
+  gameId: string,
   gameStateFen: string,
   gameHistory: string[],
   messages: Message[],
@@ -133,11 +134,12 @@ export async function sendAudioChatStream(
 ): Promise<void> {
   const formData = new FormData()
   formData.append('audio', audioBlob, 'audio.webm')
+  formData.append('game_id', gameId)
   formData.append('game_state_fen', gameStateFen)
   formData.append('game_history', JSON.stringify(gameHistory))
   formData.append('messages', JSON.stringify(messages))
 
-  const response = await fetch(`${API_BASE_URL}/audio-chat`, {
+  const response = await fetch(`${API_BASE_URL}/agent/audio-chat`, {
     method: 'POST',
     body: formData,
   })
@@ -225,4 +227,16 @@ export async function computerMove(computerMoveRequest: ComputerMoveRequest): Pr
   } catch (error) {
     throw new Error(`API error: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
+}
+
+export function analyzeMove(gameId: string, gameHistory: string[]) {
+  fetch(`${API_BASE_URL}/analyze/${gameId}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ game_history: gameHistory }),
+  }).catch(error => {
+    console.error('Analysis request failed:', error)
+  })
 }

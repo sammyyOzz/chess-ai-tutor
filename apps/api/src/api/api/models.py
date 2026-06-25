@@ -10,12 +10,14 @@ class ToolCall(BaseModel):
   arguments: dict
 
 class TextChatRequest(BaseModel):
+  game_id: str = Field(..., description="The game id.")
   query: str = Field(..., description="The query made by the user.")
   game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
   game_history: List[str] = Field(default_factory=list, description="Full game history for both white and black.")
   messages: List[Message] = Field(default_factory=list, description="Full conversation history for context.")
 
 class AudioChatRequest(BaseModel):
+  game_id: str = Field(..., description="The game id.")
   game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
   filename: str = "audio.webm"
   game_history: List[str] = Field(default_factory=list, description="Full game history for both white and black.")
@@ -78,3 +80,6 @@ class ComputerMoveResponse(BaseModel):
   best_move: str
   evaluation: EvaluationType
   top_moves: List[TopMove]
+
+class AnalyzeRequest(BaseModel):
+  game_history: list[str]

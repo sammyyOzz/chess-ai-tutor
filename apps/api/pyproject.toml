@@ -21,6 +21,8 @@ dependencies = [
     "uvicorn>=0.40.0",
     "python-multipart>=0.0.29",
     "stockfish>=5.2.0",
+    "redis>=8.0.1",
+    "celery>=5.6.3",
 ]
 
 [build-system]

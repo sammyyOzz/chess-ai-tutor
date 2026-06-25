@@ -10,6 +10,25 @@ services:
     restart: unless-stopped
     volumes:
       - ./apps/api/src:/app/apps/api/src
+    depends_on:
+      - redis
+    networks:
+      - chess_network
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: celery -A api.api.tasks.celery_app worker --loglevel=info
+    env_file:
+      - .env
+    restart: unless-stopped
+    volumes:
+      - ./apps/api/src:/app/apps/api/src
+    depends_on:
+      - redis
+    networks:
+      - chess_network
 
   client:
     build:
@@ -22,5 +41,32 @@ services:
     restart: unless-stopped
     volumes:
       - ./apps/client/src:/app/src
+    networks:
+      - chess_network
 
-  
+  redis:
+    image: redis:7-alpine
+    ports:
+      - 6379:6379
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - chess_network
+
+  redisinsight:
+    image: redis/redisinsight:latest
+    ports:
+      - 5540:5540
+    restart: unless-stopped
+    networks:
+      - chess_network
+    depends_on:
+      - redis
+
+networks:
+  chess_network:
+    driver: bridge
+
+volumes:
+  redis_data:

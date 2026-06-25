@@ -2,8 +2,8 @@ import { createContext, useContext, useRef, useState, ReactNode, useEffect, useC
 import { Chess } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
 import type { ChatResponse, Message } from '../types'
-import { sendChatStream, sendAudioChatStream, computerMove } from '../api'
-import { getTurnFromFen } from '../utils'
+import { sendChatStream, sendAudioChatStream, computerMove, analyzeMove } from '../api'
+import { formatVerboseHistory, getTurnFromFen } from '../utils'
 
 
 interface ChessContextType {
@@ -62,6 +62,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const [thoughtProcess, setThoughtProcess] = useState<ThoughtEntry[]>([])
   const [isInitialMessageAnimating, setIsInitialMessageAnimating] = useState(true)
   const [isComputerMoveLoading, setIsComputerMoveLoading] = useState(false)
+  const [gameId, _setGameId] = useState(`${Math.random()}`)
 
   const finalResponseRef = useRef<ChatResponse | null>(null)
   const transcriptionRef = useRef<string>('')
@@ -119,7 +120,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       const fromSquare = `${res.best_move[0]}${res.best_move[1]}`;
       const toSquare = `${res.best_move[2]}${res.best_move[3]}`;
 
-      makeMove(fromSquare, toSquare);
+      const isMoveSuccess = makeMove(fromSquare, toSquare);
+
+      if (isMoveSuccess) {
+        analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
+      }
 
       setIsComputerMoveLoading(false);
     }
@@ -138,14 +143,13 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  
-
   const onPieceDrop = (fromSquare: Square, toSquare: Square, _piece: Piece): boolean => {
     if (isComputerMoveLoading) return false
     if (!toSquare) return false
 
     try {
       makeMove(fromSquare, toSquare)
+      analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
       return true
     } catch {
       return false
@@ -164,6 +168,10 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
     if (fromSquare && toSquare) {
       const isMoveSuccess = makeMove(fromSquare, toSquare)
+
+      if (isMoveSuccess) {
+        analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
+      }
       
       if (!isMoveSuccess) {
         // TODO: display error message if makeMove fails
@@ -219,9 +227,10 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       
       await sendChatStream(
         {
+          game_id: gameId,
           query: text,
           game_state_fen: chessPosition,
-          game_history: game.history(),
+          game_history: formatVerboseHistory(game.history({ verbose: true })),
           messages: messagesToSend,
         },
         {
@@ -277,8 +286,9 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       
       await sendAudioChatStream(
         audioBlob,
+        gameId,
         chessPosition,
-        game.history(),
+        formatVerboseHistory(game.history({ verbose: true })),
         messagesToSend,
         {
           onTranscription: (transcription: string) => {

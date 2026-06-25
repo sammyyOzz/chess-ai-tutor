@@ -4,7 +4,7 @@ from typing import List, Dict, Any, Annotated
 from operator import add
 from langgraph.graph import StateGraph, START, END
 from langgraph.prebuilt import ToolNode
-from api.agents.tools import get_best_move, get_legal_moves, compare_moves
+from api.agents.tools import get_best_move, get_legal_moves, compare_moves, analyze_game_history
 from api.agents.utils.utils import get_tool_descriptions
 from api.agents.utils.chess import fen_to_piece_map
 from api.agents.agents import move_agent, orchestrator_agent, tutor_agent
@@ -42,6 +42,7 @@ class State(BaseModel):
   tutor_answer: str = ""
   main_answer: str = ""
   game_history: List[str] = []
+  game_id: str = ""
 
 # ===== Edges =====
 
@@ -96,7 +97,7 @@ move_agent_tools = [get_legal_moves]
 move_agent_tool_node = ToolNode(move_agent_tools)
 move_agent_tool_descriptions = get_tool_descriptions(move_agent_tools)
 
-tutor_agent_tools = [get_best_move, get_legal_moves, compare_moves]
+tutor_agent_tools = [get_best_move, get_legal_moves, compare_moves, analyze_game_history]
 tutor_agent_tool_node = ToolNode(tutor_agent_tools)
 tutor_agent_tool_descriptions = get_tool_descriptions(tutor_agent_tools)
 
@@ -199,6 +200,7 @@ def run_agents(query: str, game_state_fen: str, game_history: list[str]) -> dict
 
 
 def run_agents_streaming(
+    game_id: str,
     query: str, 
     game_state_fen: str, 
     game_history: list[str],
@@ -253,6 +255,7 @@ def run_agents_streaming(
     "tutor_answer": "",
     "main_answer": "",
     "game_history": content["game_history"],
+    "game_id": game_id
   }
 
   accumulated_state = {
