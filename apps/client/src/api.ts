@@ -2,12 +2,83 @@ import type { ChatResponse, ChatRequest, StreamChunk, Message, ComputerMoveRespo
 
 const API_BASE_URL = import.meta.env.VITE_API_URL
 
+export interface LoginRequest {
+  email: string
+  password: string
+}
+
+export interface RegisterRequest {
+  email: string
+  username: string
+  password: string
+}
+
+interface AuthResponse {
+  access_token: string
+  token_type: string
+}
+
+function getAuthHeaders(includeJson = false): HeadersInit {
+  const headers: Record<string, string> = {}
+  const token = localStorage.getItem('token')
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  if (includeJson) {
+    headers['Content-Type'] = 'application/json'
+  }
+
+  return headers
+}
+
+export async function loginUser(credentials: LoginRequest): Promise<AuthResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: getAuthHeaders(true),
+      body: JSON.stringify(credentials),
+    })
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`)
+    }
+
+    const data = await response.json() as AuthResponse
+    localStorage.setItem('token', data.access_token)
+    return data
+  } catch (error) {
+    throw new Error(`API error: ${error instanceof Error ? error.message : 'Unknown error'}`)
+  }
+}
+
+export async function registerUser(credentials: RegisterRequest): Promise<AuthResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: getAuthHeaders(true),
+      body: JSON.stringify(credentials),
+    })
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`)
+    }
+
+    const data = await response.json() as AuthResponse
+    localStorage.setItem('token', data.access_token)
+    return data
+  } catch (error) {
+    throw new Error(`API error: ${error instanceof Error ? error.message : 'Unknown error'}`)
+  }
+}
+
 export async function sendChat(chatRequest: ChatRequest): Promise<ChatResponse> {
   try {
     const response = await fetch(`${API_BASE_URL}/agent/text-chat`, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        ...getAuthHeaders(true),
       },
       body: JSON.stringify(chatRequest),
     })
@@ -31,6 +102,7 @@ export async function sendAudioChat(audioBlob: Blob, gameStateFen: string, gameH
 
     const response = await fetch(`${API_BASE_URL}/agent/audio-chat`, {
       method: 'POST',
+      headers: getAuthHeaders(),
       body: formData,
     })
 
@@ -61,7 +133,7 @@ export async function sendChatStream(
   const response = await fetch(`${API_BASE_URL}/agent/text-chat`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
+      ...getAuthHeaders(true),
     },
     body: JSON.stringify(chatRequest),
   })
@@ -141,6 +213,7 @@ export async function sendAudioChatStream(
 
   const response = await fetch(`${API_BASE_URL}/agent/audio-chat`, {
     method: 'POST',
+    headers: getAuthHeaders(),
     body: formData,
   })
 
@@ -214,7 +287,7 @@ export async function computerMove(computerMoveRequest: ComputerMoveRequest): Pr
     const response = await fetch(`${API_BASE_URL}/computer-move`, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        ...getAuthHeaders(true),
       },
       body: JSON.stringify(computerMoveRequest),
     })
@@ -233,7 +306,7 @@ export function analyzeMove(gameId: string, gameHistory: string[]) {
   fetch(`${API_BASE_URL}/analyze/${gameId}`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
+      ...getAuthHeaders(true),
     },
     body: JSON.stringify({ game_history: gameHistory }),
   }).catch(error => {

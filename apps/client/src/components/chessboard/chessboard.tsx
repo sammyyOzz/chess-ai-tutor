@@ -1,5 +1,5 @@
 import { Chessboard as ReactChessboard } from "react-chessboard";
-import { useChess } from "../../context/chess-context";
+import { useChess } from "@/context/chess-context";
 
 export function Chessboard() {
   const { chessPosition, onPieceDrop, isComputerMoveLoading } = useChess()

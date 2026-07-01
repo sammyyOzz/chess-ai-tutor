@@ -4,11 +4,11 @@ import {
   KeyboardEvent as ReactKeyboardEvent,
   useState,
 } from "react";
-import { useChess } from "../../context/chess-context";
+import { useChess } from "@/context/chess-context";
 import { RenderMessage } from "./render-message";
 import "./sidebar.css";
-import micIconPng from "../../assets/icons/mic-fill.png";
-import sendIconPng from "../../assets/icons/send-ins-fill.png";
+import micIconPng from "@/assets/icons/mic-fill.png";
+import sendIconPng from "@/assets/icons/send-ins-fill.png";
 
 function getAgentDisplayName(agent: string): string {
   switch (agent) {

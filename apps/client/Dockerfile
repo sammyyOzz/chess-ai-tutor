@@ -10,7 +10,7 @@ COPY yarn.lock* .
 RUN yarn install
 
 COPY index.html .
-COPY vite.config.ts .
+COPY vite.config.mts .
 COPY tsconfig.json .
 COPY src/ src/
 

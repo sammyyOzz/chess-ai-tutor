@@ -1,26 +1,15 @@
-import { ChessProvider } from './context/chess-context'
-import { Chessboard } from './components/chessboard/'
-import { Sidebar } from './components/sidebar'
-import './App.css'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import LandingPage from '@/pages/landing'
+import GamePage from '@/pages/game'
 
 function App() {
   return (
-    <ChessProvider>
-      <div className="app">
-        <header className="header">
-          <span className="header-icon">♟</span>
-          <h1>Chess Tutor</h1>
-        </header>
-
-        <div className="main-content">
-          <div className="board-section">
-            <Chessboard />
-          </div>
-
-          <Sidebar />
-        </div>
-      </div>
-    </ChessProvider>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/game" element={<GamePage />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
 
