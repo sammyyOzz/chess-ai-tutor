@@ -7,9 +7,9 @@ from api.tasks.analysis import analyze_move_background
 logger = get_logger(__name__)
 
 
-router = APIRouter()
+analysis_router = APIRouter()
 
-@router.post("/analyze/{game_id}")
+@analysis_router.post("/analyze/{game_id}")
 async def trigger_analysis(game_id: str, body: AnalyzeRequest, background_tasks: BackgroundTasks):
   logger.info(f"Analysis triggered for game_id: {game_id}, moves: {len(body.game_history)}")
 
@@ -19,6 +19,3 @@ async def trigger_analysis(game_id: str, body: AnalyzeRequest, background_tasks:
   
   return {"status": "analysis started"}
 
-
-analysis_router = APIRouter()
-analysis_router.include_router(router, prefix="")

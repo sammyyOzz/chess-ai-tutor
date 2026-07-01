@@ -11,7 +11,7 @@ import json
 logger = get_logger(__name__)
 
 
-agent_router = APIRouter()
+agent_router = APIRouter(prefix="/agent", tags=["agent"])
 
 
 def format_sse_event(data: dict) -> str:
@@ -104,4 +104,4 @@ async def audio_chat(
 
 
 chat_router = APIRouter()
-chat_router.include_router(agent_router, prefix="/agent", tags=["agent"])
+chat_router.include_router(agent_router)

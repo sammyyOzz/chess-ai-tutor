@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.api.routes.game import game_router
 from api.api.routes.analysis import analysis_router
 from api.api.routes.chat import chat_router
+from api.api.routes.auth import auth_router
 
 
 setup_logging()
@@ -28,3 +29,4 @@ app.add_middleware(
 app.include_router(game_router, prefix="/api/v1")
 app.include_router(analysis_router, prefix="/api/v1")
 app.include_router(chat_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1")
