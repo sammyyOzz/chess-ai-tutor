@@ -1,25 +1,17 @@
+from api.core.logging import get_logger
 from fastapi import Request, APIRouter, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
-from api.api.models import TextChatRequest, AudioChatRequest, ChatResponse, ComputerMoveRequest, ComputerMoveResponse, AnalyzeRequest
-from api.agents.graph import run_agents, run_agents_streaming
+from api.api.models import TextChatRequest
+from api.agents.graph import run_agents_streaming
 from api.agents.utils.transcribe import transcribe_audio
-from api.agents.tools import get_best_move
-from api.api.tasks import analyze_move_background
-from fastapi import BackgroundTasks
 
 import json
-import logging
 
 
-logging.basicConfig(
-  level=logging.INFO,
-  format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 agent_router = APIRouter()
-router = APIRouter()
 
 
 def format_sse_event(data: dict) -> str:
@@ -110,27 +102,6 @@ async def audio_chat(
   )
 
 
-# =======================================================================
-# REGULAR ROUTES
-# =======================================================================
 
-@router.post("/computer-move")
-def computer_move(request: Request, payload: ComputerMoveRequest) -> ComputerMoveResponse:
-  best_move = get_best_move(payload.game_state_fen)
-
-  return best_move
-
-# @router.post("/analyze/{game_id}")
-# async def trigger_analysis(game_id: str, body: AnalyzeRequest):
-#   analyze_move_background.delay(game_id, body.game_history)
-#   return {"status": "analysis started"}
-
-@router.post("/analyze/{game_id}")
-async def trigger_analysis(game_id: str, body: AnalyzeRequest, background_tasks: BackgroundTasks):
-    background_tasks.add_task(analyze_move_background.delay, game_id, body.game_history)
-    return {"status": "analysis started"}
-
-
-api_router = APIRouter()
-api_router.include_router(agent_router, prefix="/agent", tags=["agent"])
-api_router.include_router(router, prefix="")
+chat_router = APIRouter()
+chat_router.include_router(agent_router, prefix="/agent", tags=["agent"])

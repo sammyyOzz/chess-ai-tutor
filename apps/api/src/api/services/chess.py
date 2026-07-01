@@ -1,0 +1,62 @@
+import chess
+from stockfish import Stockfish
+from api.core.config import config
+
+
+def get_legal_moves_service(fen: str) -> dict:
+  """Get all legal moves for the current board position."""
+
+  board = chess.Board(fen)
+  
+  legal_moves = []
+
+  for move in board.legal_moves:
+    is_capture = board.is_capture(move)
+    
+    # handle en passant — captured pawn is not on the to_square
+    if board.is_en_passant(move):
+      captured_square = chess.square_name(
+        chess.square(move.to_square % 8, move.from_square // 8)
+      )
+    else:
+      captured_square = chess.square_name(move.to_square) if is_capture else None
+
+    captured_piece = board.piece_at(chess.parse_square(captured_square)).symbol() if captured_square else None
+
+    legal_moves.append({
+      "uci": move.uci(),
+      "from_square": chess.square_name(move.from_square),
+      "to_square": chess.square_name(move.to_square),
+      "piece": board.piece_at(move.from_square).symbol(),
+      "is_capture": is_capture,
+      "captured_piece": captured_piece,
+      "captured_square": captured_square,
+    })
+  
+  return {
+    "legal_moves": legal_moves,
+    "total": len(legal_moves),
+    "is_check": board.is_check(),
+  }
+
+
+def get_best_move_service(fen: str) -> dict:
+  """Get the best move for the current board position using Stockfish. Returns the best move in UCI format, the evaluation of the position, and the top 3 moves with their evaluations."""
+
+  stockfish = Stockfish(config.STOCKFISH_PATH)
+
+  depth = 15 # adjust depth as needed; higher depth means stronger moves but slower response time
+  
+  stockfish.set_depth(depth)
+  stockfish.set_fen_position(fen)
+  
+  best_move = stockfish.get_best_move()
+  evaluation = stockfish.get_evaluation()
+  top_moves = stockfish.get_top_moves(3)
+  
+  return {
+    "best_move": best_move,        # e.g. "e2e4"
+    "evaluation": evaluation,       # e.g. {"type": "cp", "value": 32}
+    "top_moves": top_moves,         # top 3 moves with evaluations
+  }
+

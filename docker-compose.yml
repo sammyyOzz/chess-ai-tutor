@@ -8,8 +8,10 @@ services:
     env_file:
       - .env
     restart: unless-stopped
+    user: root
     volumes:
       - ./apps/api/src:/app/apps/api/src
+      - ./logs:/app/logs
     depends_on:
       - redis
     networks:
@@ -19,7 +21,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    command: celery -A api.api.tasks.celery_app worker --loglevel=info
+    command: celery -A api.tasks.analysis.celery_app worker --loglevel=info
     env_file:
       - .env
     restart: unless-stopped

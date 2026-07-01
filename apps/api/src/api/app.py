@@ -1,17 +1,16 @@
+from api.core.logging import setup_logging, get_logger
+
 from fastapi import FastAPI
 from api.api.middleware import RequestIDMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.api.endpoints import api_router
+from api.api.routes.game import game_router
+from api.api.routes.analysis import analysis_router
+from api.api.routes.chat import chat_router
 
-import logging
 
-    
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
-logger = logging.getLogger(__name__)
+setup_logging()
+logger = get_logger(__name__)
 
 
 app = FastAPI()
@@ -26,4 +25,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(api_router)
+app.include_router(game_router, prefix="/api/v1")
+app.include_router(analysis_router, prefix="/api/v1")
+app.include_router(chat_router, prefix="/api/v1")
