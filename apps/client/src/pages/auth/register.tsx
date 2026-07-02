@@ -13,9 +13,12 @@ import {
 } from "@/components/ui/field"
 import { registerSchema, type RegisterSchema } from "@/validations/auth"
 import { registerUser } from "@/api"
+import { useAuth } from "@/context/auth-context"
 
 function RegisterPage() {
   const navigate = useNavigate()
+
+  const { _setUser } = useAuth()
 
   const {
     register,
@@ -34,8 +37,9 @@ function RegisterPage() {
   const onSubmit = async (data: RegisterSchema) => {
     try {
       const { confirmPassword: _, ...credentials } = data
-      await registerUser(credentials)
+      const response = await registerUser(credentials)
       toast.success("Account created successfully")
+      _setUser(response.user)
       navigate("/game")
     } catch (error) {
       toast.error(

@@ -13,9 +13,12 @@ import {
 } from "@/components/ui/field"
 import { loginSchema, type LoginSchema } from "@/validations/auth"
 import { loginUser } from "@/api"
+import { useAuth } from "@/context/auth-context"
 
 function LoginPage() {
   const navigate = useNavigate()
+
+  const { _setUser } = useAuth()
 
   const {
     register,
@@ -31,8 +34,9 @@ function LoginPage() {
 
   const onSubmit = async (data: LoginSchema) => {
     try {
-      await loginUser(data)
+      const authResponse = await loginUser(data)
       toast.success("Logged in successfully")
+      _setUser(authResponse.user)
       navigate("/game")
     } catch (error) {
       toast.error(

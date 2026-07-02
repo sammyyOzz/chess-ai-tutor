@@ -1,4 +1,4 @@
-import type { ChatResponse, ChatRequest, StreamChunk, Message, ComputerMoveResponse, ComputerMoveRequest } from './types'
+import type { ChatResponse, ChatRequest, StreamChunk, Message, ComputerMoveResponse, ComputerMoveRequest, User } from './types'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL
 
@@ -16,6 +16,7 @@ export interface RegisterRequest {
 interface AuthResponse {
   access_token: string
   token_type: string
+  user: User
 }
 
 function getAuthHeaders(includeJson = false): HeadersInit {
@@ -71,6 +72,18 @@ export async function registerUser(credentials: RegisterRequest): Promise<AuthRe
   } catch (error) {
     throw new Error(`API error: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
+}
+
+export async function getMe(): Promise<AuthResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/me`, {
+    headers: getAuthHeaders(true),
+  })
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch user")
+  }
+
+  return response.json()
 }
 
 export async function sendChat(chatRequest: ChatRequest): Promise<ChatResponse> {

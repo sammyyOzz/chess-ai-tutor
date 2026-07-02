@@ -4,6 +4,7 @@ from pydantic import BaseModel, EmailStr
 from api.core.database import get_db
 from api.models.user import User
 from api.utils.auth import hash_password, verify_password, create_access_token
+from api.api.dependencies import get_current_user
 
 
 class RegisterRequest(BaseModel):
@@ -36,7 +37,8 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
   db.refresh(user)
 
   token = create_access_token({"sub": user.email})
-  return {"access_token": token, "token_type": "bearer"}
+  return {"access_token": token, "token_type": "bearer", "user": user}
+
 
 @auth_router.post("/login")
 def login(body: LoginRequest, db: Session = Depends(get_db)):
@@ -46,4 +48,20 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     raise HTTPException(status_code=401, detail="Invalid credentials")
 
   token = create_access_token({"sub": user.email})
-  return {"access_token": token, "token_type": "bearer"}
+
+  # TODO: Remove sensitive info e.g hashed_password before returning user object
+
+  return {"access_token": token, "token_type": "bearer", "user": user}
+
+
+@auth_router.get("/me")
+def get_me(current_user: User = Depends(get_current_user)):
+  return {
+    "user": {
+      "id": str(current_user.id),
+      "email": current_user.email,
+      "username": current_user.username,
+      "role": current_user.role.value,
+      "created_at": current_user.created_at.isoformat(),
+    }
+  }

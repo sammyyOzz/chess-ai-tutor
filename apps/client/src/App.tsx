@@ -1,8 +1,9 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { Toaster } from '@/components/ui/sonner'
-import LoginPage from '@/pages/auth/login'
-import RegisterPage from '@/pages/auth/register'
-import GamePage from '@/pages/game'
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Toaster } from "@/components/ui/sonner";
+import LoginPage from "@/pages/auth/login";
+import RegisterPage from "@/pages/auth/register";
+import GamePage from "@/pages/game";
+import { ChessProvider } from "./context/chess-context";
 
 function App() {
   return (
@@ -11,11 +12,18 @@ function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/game" element={<GamePage />} />
+        <Route
+          path="/game"
+          element={
+            <ChessProvider>
+              <GamePage />
+            </ChessProvider>
+          }
+        />
         <Route path="/" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
-  )
+  );
 }
 
-export default App
+export default App;
