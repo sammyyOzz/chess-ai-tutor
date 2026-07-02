@@ -35,7 +35,7 @@ def save_move(db: Session, game_id: str, user_id: str, move: dict) -> Game | Non
     history.append(move)
 
     game.move_history = history
-    game.fen = move["after"]
+    game.fen = move["fen_after"]
     db.commit()
     db.refresh(game)
     return game
@@ -49,7 +49,7 @@ def undo_move(db: Session, game_id: str, user_id: str) -> Game | None:
     history.pop()
 
     game.move_history = history
-    game.fen = history[-1]["after"] if history else "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    game.fen = history[-1]["fen_after"] if history else "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     db.commit()
     db.refresh(game)
     return game

@@ -1,9 +1,10 @@
 import { createContext, useContext, useRef, useState, ReactNode, useEffect, useCallback } from 'react'
 import { Chess } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
-import type { ChatResponse, Message } from '../types'
+import type { ChatResponse, Message, SavedGame } from '../types'
 import { sendChatStream, sendAudioChatStream, computerMove, analyzeMove } from '../api'
 import { formatVerboseHistory, getTurnFromFen } from '../utils'
+import { saveMove } from '@/api/game'
 
 
 interface ChessContextType {
@@ -14,6 +15,7 @@ interface ChessContextType {
   makeMove: (from: string, to: string, promotion?: string) => boolean;
   resetGame: () => void;
   isComputerMoveLoading: boolean;
+  restoreGame: (savedGame: SavedGame) => void;
 
   // Chat state
   messages: Message[];
@@ -62,7 +64,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const [thoughtProcess, setThoughtProcess] = useState<ThoughtEntry[]>([])
   const [isInitialMessageAnimating, setIsInitialMessageAnimating] = useState(true)
   const [isComputerMoveLoading, setIsComputerMoveLoading] = useState(false)
-  const [gameId, _setGameId] = useState(`${Math.random()}`)
+  const [gameId, setGameId] = useState("")
 
   const finalResponseRef = useRef<ChatResponse | null>(null)
   const transcriptionRef = useRef<string>('')
@@ -123,6 +125,12 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       const isMoveSuccess = makeMove(fromSquare, toSquare);
 
       if (isMoveSuccess) {
+        saveMove(gameId, {
+          from_square: fromSquare,
+          to_square: toSquare,
+          promotion: res.best_move.length === 5 ? res.best_move[4] : undefined, // TODO: handle promotion properly
+          fen_after: game.fen(),
+        })
         analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
       }
 
@@ -148,8 +156,16 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     if (!toSquare) return false
 
     try {
-      makeMove(fromSquare, toSquare)
-      analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
+      const isMoveSuccess = makeMove(fromSquare, toSquare)
+      if (isMoveSuccess) {
+        saveMove(gameId, {
+          from_square: fromSquare,
+          to_square: toSquare,
+          // promotion: res.best_move.length === 5 ? res.best_move[4] : undefined, // TODO: handle promotion properly
+          fen_after: game.fen(),
+        })
+        analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
+      }
       return true
     } catch {
       return false
@@ -339,6 +355,19 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const restoreGame = (savedGame: SavedGame) => {
+    const chess = new Chess()
+    
+    // replay all moves to restore full history for undo support
+    for (const move of savedGame.move_history) {
+        chess.move({ from: move.from_square, to: move.to_square, promotion: move.promotion ?? "q" })
+    }
+
+    chessGameRef.current = chess
+    setGameId(savedGame.id)
+    setChessPosition(chess.fen())
+}
+
   return (
     <ChessContext.Provider
       value={{
@@ -357,6 +386,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         sendAudioMessage,
         sidebarOpen,
         setSidebarOpen,
+        restoreGame
       }}
     >
       {children}

@@ -4,6 +4,7 @@ import LoginPage from "@/pages/auth/login";
 import RegisterPage from "@/pages/auth/register";
 import GamePage from "@/pages/game";
 import { ChessProvider } from "./context/chess-context";
+import StartGame from "./pages/game/start-game";
 
 function App() {
   return (
@@ -12,8 +13,9 @@ function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/game" element={<StartGame />} />
         <Route
-          path="/game"
+          path="/game/:id"
           element={
             <ChessProvider>
               <GamePage />

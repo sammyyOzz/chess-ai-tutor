@@ -12,24 +12,27 @@ export async function createGame() {
     method: "POST",
     headers: headers(),
   });
-  return res.json();
+  const data = await res.json();
+  return { id: data.id };
 }
 
 export async function fetchGame(gameId: string) {
   const res = await fetch(`${config.apiBaseUrl}/games/${gameId}`, {
     headers: headers(),
   });
-  return res.json();
+  const data = await res.json();
+  return { game: data };
 }
 
 export async function listGames() {
   const res = await fetch(`${config.apiBaseUrl}/games`, {
     headers: headers(),
   });
-  return res.json();
+  const data = await res.json();
+  return { games: data };
 }
 
-export async function saveMove(
+export function saveMove(
   gameId: string,
   move: {
     from_square: string;
@@ -38,12 +41,12 @@ export async function saveMove(
     fen_after: string;
   },
 ) {
-  const res = await fetch(`${config.apiBaseUrl}/games/${gameId}/moves`, {
+  fetch(`${config.apiBaseUrl}/games/${gameId}/moves`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(move),
   });
-  return res.json();
+  // return res.json();
 }
 
 export async function undoMove(gameId: string) {

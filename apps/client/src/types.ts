@@ -83,6 +83,7 @@ export interface VerboseHistoryItem {
   to: string;
   san: string;
   lan: string;
+  promotion?: string;
 }
 
 export interface User {
@@ -90,4 +91,20 @@ export interface User {
   email: string
   username: string
   role: 'user' | 'admin'
+}
+
+export interface SavedGameHistoryItem {
+  from_square: string;
+  to_square: string;
+  promotion?: string;
+  fen_after: string;
+}
+
+export interface SavedGame {
+  id: string;
+  fen: string;
+  move_history: SavedGameHistoryItem[];
+  status: string;
+  created_at: string;
+  updated_at: string;
 }

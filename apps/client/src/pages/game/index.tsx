@@ -1,49 +1,55 @@
+import { useEffect } from 'react'
+import { useLocation, useParams } from 'react-router-dom'
 import { Chessboard } from '@/components/chessboard/'
 import { Sidebar } from '@/components/sidebar'
 import { useAuth } from '@/context/auth-context'
-import useLogout from '@/hooks/use-logout'
-import {
-  Menubar,
-  MenubarContent,
-  MenubarItem,
-  MenubarMenu,
-  MenubarTrigger,
-} from '@/components/ui/menubar'
-import { User } from 'lucide-react'
+import { useChess } from '@/context/chess-context'
+import { fetchGame } from '@/api/game'
+import { toast } from 'sonner'
+import { SavedGame } from '@/types'
+import GameLayout from '@/layout/game-layout'
 
 function GamePage() {
   const { user } = useAuth()
-  const { handleLogout } = useLogout()
-  console.log('Current user:', user)
+  console.log('User:', user)
+
+  const { restoreGame } = useChess()
+  const location = useLocation()
+  const params = useParams()
+
+  useEffect(() => {
+    const loadGame = async () => {
+      const savedGame: SavedGame = location.state?.savedGame
+      console.log('Saved game from state:', savedGame)
+      if (savedGame) {
+        restoreGame(savedGame)
+      } else if (params.id) {
+        try {
+          const response = await fetchGame(params.id)
+          console.log('Fetched game:', response)
+          if (response.game) {
+            restoreGame(response.game)
+          }
+        } catch (error) {
+          toast.error('Failed to load game')
+        }
+      }
+    }
+    loadGame()
+  }, [location.state, params.id])
 
   return (
-    <div className="flex flex-col h-screen">
-      <header className="flex items-center gap-2.5 px-5 py-4 bg-[#16213e] border-b border-[#0f3460]">
-        <span className="text-[28px]">♟</span>
-        <h1 className="text-xl font-semibold text-[#e2b96f] tracking-wide">
-          Chess Tutor
-        </h1>
+    <GameLayout>
+      <div className="flex flex-col h-[calc(100vh-75px)]">
+        <div className="flex flex-1 overflow-hidden">
+          <div className="flex-1 flex items-center justify-center bg-[#0f1419] p-5">
+            <Chessboard />
+          </div>
 
-        <Menubar className="ml-auto border-none bg-transparent">
-          <MenubarMenu>
-            <MenubarTrigger className="cursor-pointer text-[#e2b96f] hover:bg-[#0f3460]">
-              <User className="size-5" />
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarItem onClick={handleLogout}>Logout</MenubarItem>
-            </MenubarContent>
-          </MenubarMenu>
-        </Menubar>
-      </header>
-
-      <div className="flex flex-1 overflow-hidden">
-        <div className="flex-1 flex items-center justify-center bg-[#0f1419] p-5">
-          <Chessboard />
+          <Sidebar />
         </div>
-
-        <Sidebar />
       </div>
-    </div>
+    </GameLayout>
   )
 }
 
