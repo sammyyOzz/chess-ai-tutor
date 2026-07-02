@@ -1,5 +1,6 @@
 from sqlalchemy import Column, String, DateTime, Boolean, Enum
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 import uuid
 import enum
@@ -19,3 +20,5 @@ class User(Base):
   role = Column(Enum(UserRole), nullable=False, default=UserRole.user)
   is_active = Column(Boolean, default=True)
   created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+  games = relationship("Game", back_populates="user")

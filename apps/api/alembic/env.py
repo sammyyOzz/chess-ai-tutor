@@ -11,6 +11,7 @@ load_dotenv(os.path.join(os.path.dirname(__file__), "../../../.env"))
 
 from api.core.database import Base
 from api.models.user import User
+from api.models.game import Game
 from sqlalchemy import create_engine
 from api.core.config import config as app_config
 

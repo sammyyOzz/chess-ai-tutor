@@ -1,6 +1,5 @@
 import type { ChatResponse, ChatRequest, StreamChunk, Message, ComputerMoveResponse, ComputerMoveRequest, User } from './types'
-
-const API_BASE_URL = import.meta.env.VITE_API_URL
+import { config } from '@/config'
 
 export interface LoginRequest {
   email: string
@@ -36,7 +35,7 @@ function getAuthHeaders(includeJson = false): HeadersInit {
 
 export async function loginUser(credentials: LoginRequest): Promise<AuthResponse> {
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+    const response = await fetch(`${config.apiBaseUrl}/auth/login`, {
       method: 'POST',
       headers: getAuthHeaders(true),
       body: JSON.stringify(credentials),
@@ -56,7 +55,7 @@ export async function loginUser(credentials: LoginRequest): Promise<AuthResponse
 
 export async function registerUser(credentials: RegisterRequest): Promise<AuthResponse> {
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/register`, {
+    const response = await fetch(`${config.apiBaseUrl}/auth/register`, {
       method: 'POST',
       headers: getAuthHeaders(true),
       body: JSON.stringify(credentials),
@@ -75,7 +74,7 @@ export async function registerUser(credentials: RegisterRequest): Promise<AuthRe
 }
 
 export async function getMe(): Promise<AuthResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/me`, {
+  const response = await fetch(`${config.apiBaseUrl}/auth/me`, {
     headers: getAuthHeaders(true),
   })
 
@@ -88,7 +87,7 @@ export async function getMe(): Promise<AuthResponse> {
 
 export async function sendChat(chatRequest: ChatRequest): Promise<ChatResponse> {
   try {
-    const response = await fetch(`${API_BASE_URL}/agent/text-chat`, {
+    const response = await fetch(`${config.apiBaseUrl}/agent/text-chat`, {
       method: 'POST',
       headers: {
         ...getAuthHeaders(true),
@@ -113,7 +112,7 @@ export async function sendAudioChat(audioBlob: Blob, gameStateFen: string, gameH
     formData.append('game_state_fen', gameStateFen)
     formData.append('game_history', JSON.stringify(gameHistory))
 
-    const response = await fetch(`${API_BASE_URL}/agent/audio-chat`, {
+    const response = await fetch(`${config.apiBaseUrl}/agent/audio-chat`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: formData,
@@ -143,7 +142,7 @@ export async function sendChatStream(
   chatRequest: ChatRequest,
   callbacks: StreamCallbacks
 ): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/agent/text-chat`, {
+  const response = await fetch(`${config.apiBaseUrl}/agent/text-chat`, {
     method: 'POST',
     headers: {
       ...getAuthHeaders(true),
@@ -224,7 +223,7 @@ export async function sendAudioChatStream(
   formData.append('game_history', JSON.stringify(gameHistory))
   formData.append('messages', JSON.stringify(messages))
 
-  const response = await fetch(`${API_BASE_URL}/agent/audio-chat`, {
+  const response = await fetch(`${config.apiBaseUrl}/agent/audio-chat`, {
     method: 'POST',
     headers: getAuthHeaders(),
     body: formData,
@@ -297,7 +296,7 @@ export async function sendAudioChatStream(
 
 export async function computerMove(computerMoveRequest: ComputerMoveRequest): Promise<ComputerMoveResponse> {
   try {
-    const response = await fetch(`${API_BASE_URL}/computer-move`, {
+    const response = await fetch(`${config.apiBaseUrl}/computer-move`, {
       method: 'POST',
       headers: {
         ...getAuthHeaders(true),
@@ -316,7 +315,7 @@ export async function computerMove(computerMoveRequest: ComputerMoveRequest): Pr
 }
 
 export function analyzeMove(gameId: string, gameHistory: string[]) {
-  fetch(`${API_BASE_URL}/analyze/${gameId}`, {
+  fetch(`${config.apiBaseUrl}/analyze/${gameId}`, {
     method: 'POST',
     headers: {
       ...getAuthHeaders(true),
