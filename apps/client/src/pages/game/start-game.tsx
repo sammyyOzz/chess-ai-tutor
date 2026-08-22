@@ -7,10 +7,13 @@ import { createGame, listGames } from '@/api/game'
 import { SavedGame } from '@/types'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
+import { useChess } from '@/context/chess-context'
 
 function StartGame() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { handleGameIdChange } = useChess()
+
   const [games, setGames] = useState<SavedGame[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isCreating, setIsCreating] = useState(false)
@@ -37,6 +40,7 @@ function StartGame() {
     try {
       const response = await createGame()
       if (response.id) {
+        handleGameIdChange(response.id)
         navigate(`/game/${response.id}`)
       } else {
         toast.error('Failed to create game')
@@ -49,7 +53,9 @@ function StartGame() {
   }
 
   const handleLoadGame = (game: SavedGame) => {
-    navigate(`/game/${game.id}`, { state: { savedGame: game } })
+    handleGameIdChange(game.id)
+    navigate(`/game/${game.id}`)
+    // navigate(`/game/${game.id}`, { state: { savedGame: game } })
   }
 
   const formatDate = (dateString: string) => {
@@ -62,7 +68,7 @@ function StartGame() {
 
   const getGameStatus = (game: SavedGame) => {
     switch (game.status) {
-      case 'in_progress':
+      case 'active':
         return { label: 'In Progress', color: 'text-emerald-400' }
       case 'completed':
         return { label: 'Completed', color: 'text-blue-400' }

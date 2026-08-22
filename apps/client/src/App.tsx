@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import LoginPage from "@/pages/auth/login";
 import RegisterPage from "@/pages/auth/register";
@@ -13,15 +13,16 @@ function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/game" element={<StartGame />} />
         <Route
-          path="/game/:id"
           element={
             <ChessProvider>
-              <GamePage />
+              <Outlet />
             </ChessProvider>
           }
-        />
+        >
+          <Route path="/game" element={<StartGame />} />
+          <Route path="/game/:id" element={<GamePage />} />
+        </Route>
         <Route path="/" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>

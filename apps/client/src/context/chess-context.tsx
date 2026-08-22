@@ -11,6 +11,8 @@ interface ChessContextType {
   // Game state
   chessPosition: string;
   game: Chess;
+  gameId: string;
+  handleGameIdChange: (id: string) => void;
   onPieceDrop: (fromSquare: Square, toSquare: Square, _piece: Piece) => boolean;
   makeMove: (from: string, to: string, promotion?: string) => boolean;
   resetGame: () => void;
@@ -166,7 +168,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         })
         analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
       }
-      return true
+      return isMoveSuccess
     } catch {
       return false
     }
@@ -177,7 +179,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setChessPosition(game.fen())
   }
 
-  const handleResponse = useCallback((response: ChatResponse, updatedMessages: Message[]) => {    
+  const handleResponse = (response: ChatResponse, updatedMessages: Message[]) => {
     const fromSquare = response.from_square
     const toSquare = response.to_square
     const aiContentMessage = response.main_answer || response.move_error || response.tutor_answer
@@ -186,9 +188,14 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       const isMoveSuccess = makeMove(fromSquare, toSquare)
 
       if (isMoveSuccess) {
+        saveMove(gameId, {
+          from_square: fromSquare,
+          to_square: toSquare,
+          fen_after: game.fen(),
+        })
         analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
       }
-      
+
       if (!isMoveSuccess) {
         // TODO: display error message if makeMove fails
       }
@@ -200,7 +207,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     if (!aiContentMessage) {
       throw new Error('Response is missing an answer field')
     }
-  }, [])
+  }
 
   // Wait for the animation to complete
   const waitForAnimation = useCallback(async () => {
@@ -355,24 +362,33 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const handleGameIdChange = (id: string) => {
+    setGameId(id)
+  }
+
   const restoreGame = (savedGame: SavedGame) => {
-    const chess = new Chess()
-    
+    game.reset()
+
     // replay all moves to restore full history for undo support
     for (const move of savedGame.move_history) {
-        chess.move({ from: move.from_square, to: move.to_square, promotion: move.promotion ?? "q" })
+      try {
+        game.move({ from: move.from_square, to: move.to_square, promotion: move.promotion ?? "q" })
+      } catch {
+        break
+      }
     }
 
-    chessGameRef.current = chess
-    setGameId(savedGame.id)
-    setChessPosition(chess.fen())
-}
+    handleGameIdChange(savedGame.id)
+    setChessPosition(game.fen())
+  }
 
   return (
     <ChessContext.Provider
       value={{
         chessPosition,
         game,
+        gameId,
+        handleGameIdChange,
         onPieceDrop,
         makeMove,
         resetGame,

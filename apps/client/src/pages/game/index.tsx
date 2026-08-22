@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { Chessboard } from '@/components/chessboard/'
 import { Sidebar } from '@/components/sidebar'
 import { useAuth } from '@/context/auth-context'
@@ -11,32 +11,34 @@ import GameLayout from '@/layout/game-layout'
 
 function GamePage() {
   const { user } = useAuth()
-  console.log('User:', user)
+  const { gameId } = useChess()
+  // console.log('User:', user)
 
-  const { restoreGame } = useChess()
-  const location = useLocation()
+  const { restoreGame, handleGameIdChange } = useChess()
   const params = useParams()
+
+  const _gameId = String(params?.id)
+  console.log('Game ID:', gameId)
 
   useEffect(() => {
     const loadGame = async () => {
-      const savedGame: SavedGame = location.state?.savedGame
-      console.log('Saved game from state:', savedGame)
-      if (savedGame) {
-        restoreGame(savedGame)
-      } else if (params.id) {
-        try {
-          const response = await fetchGame(params.id)
+      try {
+          const response = await fetchGame(_gameId)
           console.log('Fetched game:', response)
-          if (response.game) {
-            restoreGame(response.game)
-          }
+          console.log('Restored game with ID:', response.game.id)
+          restoreGame(response.game)
+          handleGameIdChange(response.game.id)
+          
         } catch (error) {
           toast.error('Failed to load game')
+          console.log('Error loading game:', error)
         }
-      }
     }
-    loadGame()
-  }, [location.state, params.id])
+    
+    if (params?.id) {
+      loadGame()
+    }
+  }, [params?.id])
 
   return (
     <GameLayout>

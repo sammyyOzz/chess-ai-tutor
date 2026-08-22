@@ -45,6 +45,7 @@ export function saveMove(
     method: "POST",
     headers: headers(),
     body: JSON.stringify(move),
+    keepalive: true,
   });
   // return res.json();
 }

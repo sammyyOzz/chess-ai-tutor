@@ -7,7 +7,7 @@ from api.agents.tools import get_best_move
 from api.core.database import get_db
 from api.api.dependencies import get_current_user
 from api.models.user import User
-from api.services.game import create_game, get_game, get_active_games, save_move, undo_move, end_game
+from api.services.game import IllegalMoveError, create_game, get_game, get_active_games, save_move, undo_move, end_game
 
 
 logger = get_logger(__name__)
@@ -71,7 +71,11 @@ def add_move(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    game = save_move(db, game_id, current_user.id, body.model_dump())
+    try:
+        game = save_move(db, game_id, current_user.id, body.model_dump())
+    except IllegalMoveError as exc:
+        logger.warning("Rejected move for game_id %s: %s", game_id, exc)
+        raise HTTPException(status_code=409, detail=str(exc))
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
     return format_game(game)
