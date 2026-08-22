@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Clock, Calendar, ChevronRight } from 'lucide-react'
+import { Plus, Clock, Calendar, ChevronRight, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { useAuth } from '@/context/auth-context'
-import { createGame, listGames } from '@/api/game'
+import { createGame, deleteGame, listGames } from '@/api/game'
 import { SavedGame } from '@/types'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
@@ -17,6 +27,8 @@ function StartGame() {
   const [games, setGames] = useState<SavedGame[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isCreating, setIsCreating] = useState(false)
+  const [gameToDelete, setGameToDelete] = useState<SavedGame | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     loadGames()
@@ -49,6 +61,21 @@ function StartGame() {
       toast.error('Failed to create game')
     } finally {
       setIsCreating(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!gameToDelete) return
+
+    setIsDeleting(true)
+    try {
+      await deleteGame(gameToDelete.id)
+      setGames((prev) => prev.filter((g) => g.id !== gameToDelete.id))
+      setGameToDelete(null)
+    } catch (error) {
+      toast.error('Failed to delete game')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -170,51 +197,98 @@ function StartGame() {
                 const moveCount = getMoveCount(game)
 
                 return (
-                  <button
+                  <div
                     key={game.id}
-                    onClick={() => handleLoadGame(game)}
-                    className="group relative rounded-xl bg-[#16213e] border border-[#0f3460] p-5 text-left transition-all hover:border-[#e2b96f]/50 hover:shadow-lg hover:shadow-[#0f3460]/20 hover:-translate-y-1"
+                    className="group relative rounded-xl bg-[#16213e] border border-[#0f3460] transition-all hover:border-[#e2b96f]/50 hover:shadow-lg hover:shadow-[#0f3460]/20 hover:-translate-y-1"
                   >
-                    {/* Status Badge */}
-                    <div className="absolute top-4 right-4">
+                    <button
+                      onClick={() => handleLoadGame(game)}
+                      className="w-full p-5 text-left"
+                    >
+                      {/* Game Info */}
+                      <div className="mb-4">
+                        <h4 className="text-lg font-semibold text-white mb-1">
+                          Game #{game.id.slice(0, 8)}
+                        </h4>
+                        <p className="text-sm text-gray-400">
+                          {moveCount} {moveCount === 1 ? 'move' : 'moves'} played
+                        </p>
+                      </div>
+
+                      {/* Meta Info */}
+                      <div className="space-y-2 text-sm text-gray-500">
+                        <div className="flex items-center gap-2">
+                          <Calendar className="w-4 h-4" />
+                          <span>Created {formatDate(game.created_at)}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-4 h-4" />
+                          <span>Updated {formatDate(game.updated_at)}</span>
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* Status Badge + Delete */}
+                    <div className="absolute top-4 right-4 flex items-center gap-2">
                       <span className={`text-xs font-medium ${status.color}`}>
                         {status.label}
                       </span>
-                    </div>
-
-                    {/* Game Info */}
-                    <div className="mb-4">
-                      <h4 className="text-lg font-semibold text-white mb-1">
-                        Game #{game.id.slice(0, 8)}
-                      </h4>
-                      <p className="text-sm text-gray-400">
-                        {moveCount} {moveCount === 1 ? 'move' : 'moves'} played
-                      </p>
-                    </div>
-
-                    {/* Meta Info */}
-                    <div className="space-y-2 text-sm text-gray-500">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4" />
-                        <span>Created {formatDate(game.created_at)}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4" />
-                        <span>Updated {formatDate(game.updated_at)}</span>
-                      </div>
+                      <button
+                        onClick={() => setGameToDelete(game)}
+                        aria-label={`Delete game #${game.id.slice(0, 8)}`}
+                        className="invisible rounded p-1 text-gray-400 transition-colors group-hover:visible hover:bg-[#0f3460] hover:text-red-400 focus-visible:visible"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
 
                     {/* Arrow Icon */}
-                    <div className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                       <ChevronRight className="w-5 h-5 text-[#e2b96f]" />
                     </div>
-                  </button>
+                  </div>
                 )
               })}
             </div>
           )}
         </div>
       </main>
+
+      <AlertDialog
+        open={gameToDelete !== null}
+        onOpenChange={(open) => !open && setGameToDelete(null)}
+      >
+        <AlertDialogContent className="bg-[#16213e] border-[#0f3460]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white">
+              Delete game #{gameToDelete?.id.slice(0, 8)}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-400">
+              This permanently deletes the game and its{' '}
+              {gameToDelete ? getMoveCount(gameToDelete) : 0} recorded moves.
+              This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="bg-[#0f3460]/30 border-[#0f3460]">
+            <AlertDialogCancel
+              disabled={isDeleting}
+              className="border-[#0f3460] bg-transparent text-gray-300 hover:bg-[#0f3460] hover:text-white"
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDeleting}
+              className="bg-red-500/15 text-red-400 hover:bg-red-500/25"
+              onClick={(event) => {
+                event.preventDefault()
+                handleConfirmDelete()
+              }}
+            >
+              {isDeleting ? 'Deleting…' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </GameLayout>
   )
 }

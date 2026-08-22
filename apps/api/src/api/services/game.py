@@ -93,6 +93,14 @@ def undo_move(db: Session, game_id: str, user_id: str) -> Game | None:
     db.refresh(game)
     return game
 
+def delete_game(db: Session, game_id: str, user_id: str) -> bool:
+    game = get_game(db, game_id, user_id)
+    if not game:
+        return False
+    db.delete(game)
+    db.commit()
+    return True
+
 def end_game(db: Session, game_id: str, user_id: str, status: str) -> Game | None:
     game = get_game(db, game_id, user_id)
     if not game:

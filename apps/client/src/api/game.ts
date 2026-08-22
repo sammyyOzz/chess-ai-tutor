@@ -32,6 +32,16 @@ export async function listGames() {
   return { games: data };
 }
 
+export async function deleteGame(gameId: string) {
+  const res = await fetch(`${config.apiBaseUrl}/games/${gameId}`, {
+    method: "DELETE",
+    headers: headers(),
+  });
+  if (!res.ok) {
+    throw new Error("Failed to delete game");
+  }
+}
+
 export function saveMove(
   gameId: string,
   move: {
