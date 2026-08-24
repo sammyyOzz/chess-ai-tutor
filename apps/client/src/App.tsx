@@ -5,6 +5,7 @@ import RegisterPage from "@/pages/auth/register";
 import GamePage from "@/pages/game";
 import { ChessProvider } from "./context/chess-context";
 import StartGame from "./pages/game/start-game";
+import LandingPage from "./pages/landing";
 
 function App() {
   return (
@@ -23,7 +24,7 @@ function App() {
           <Route path="/game" element={<StartGame />} />
           <Route path="/game/:id" element={<GamePage />} />
         </Route>
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<LandingPage />} />
       </Routes>
     </BrowserRouter>
   );
