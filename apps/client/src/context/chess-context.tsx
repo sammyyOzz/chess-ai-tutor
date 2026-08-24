@@ -1,6 +1,6 @@
 import { createContext, useContext, useRef, useState, ReactNode, useEffect, useCallback } from 'react'
 import { Chess } from 'chess.js'
-import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
+import type { Square } from 'react-chessboard/dist/chessboard/types'
 import type { ChatResponse, GameResult, Message, SavedGame } from '../types'
 import { sendChatStream, sendAudioChatStream } from '@/api/chat'
 import { analyzeMove } from '@/api/analysis'
@@ -20,7 +20,8 @@ interface ChessContextType {
   game: Chess;
   gameId: string;
   handleGameIdChange: (id: string) => void;
-  onPieceDrop: (fromSquare: Square, toSquare: Square, _piece: Piece) => boolean;
+  onPieceDrop: (fromSquare: Square, toSquare: Square) => boolean;
+  canPlay: boolean;
   makeMove: (from: string, to: string, promotion?: string) => boolean;
   resetGame: () => void;
   isComputerMoveLoading: boolean;
@@ -115,6 +116,14 @@ export function ChessProvider({ children }: { children: ReactNode }) {
      FEN — which is how a replay ended up with Stockfish supplying a move for
      the wrong side. */
   const turn = getTurnFromFen(chessPosition);
+
+  const isBusy = () => loading || isComputerMoveLoading || isUndoing || isRedoing
+
+  /* The single rule for "can the player move right now". The board asks it
+     before offering a selection or a drag, and onPieceDrop enforces it — which
+     also closes the gap where it is black's turn but the engine effect has not
+     started yet, and a black piece could still be dragged. */
+  const canPlay = !!gameId && !gameResult && turn === 'w' && !isBusy()
 
   useEffect(() => {
     if (!streamingContent || displayedContent.length >= streamingContent.length) {
@@ -219,9 +228,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const onPieceDrop = (fromSquare: Square, toSquare: Square, _piece: Piece): boolean => {
-    if (isComputerMoveLoading || isUndoing) return false
-    if (gameResult) return false
+  const onPieceDrop = (fromSquare: Square, toSquare: Square): boolean => {
+    if (!canPlay) return false
     if (!toSquare) return false
 
     try {
@@ -252,8 +260,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   /* Takes back a full turn — the AI's reply and the move that prompted it — so
      the player lands back on the position they were thinking about. The server
      goes first: if it rejects, the two boards stay in step. */
-  const isBusy = () => loading || isComputerMoveLoading || isUndoing || isRedoing
-
   const undoLastMove = async () => {
     const verbose = game.history({ verbose: true })
     if (!gameId || verbose.length === 0 || isBusy()) return
@@ -555,6 +561,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         gameId,
         handleGameIdChange,
         onPieceDrop,
+        canPlay,
         makeMove,
         resetGame,
         isComputerMoveLoading,
