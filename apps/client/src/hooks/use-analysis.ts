@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchAnalysis } from "@/api";
+import { fetchAnalysis } from "@/api/analysis";
 import type { MoveAnalysis } from "@/types";
 
 const RETRY_DELAY_MS = 1500;

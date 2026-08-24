@@ -1,5 +1,5 @@
-import { apiFetch } from "@/api/http";
-import type { SavedGame } from "@/types";
+import { apiFetch, errorMessage } from "@/api/http";
+import type { ComputerMoveRequest, ComputerMoveResponse, SavedGame } from "@/types";
 
 export async function createGame(): Promise<{ id: string }> {
   const res = await apiFetch("/games", { method: "POST" });
@@ -70,5 +70,23 @@ export async function endGame(
   if (!res.ok) {
     throw new Error("Failed to update game");
   }
+  return res.json();
+}
+
+/** Asks Stockfish for its reply. Not persistence like the rest of this file,
+ *  but it is part of playing a game and the API serves it from the same
+ *  router. */
+export async function computerMove(
+  computerMoveRequest: ComputerMoveRequest,
+): Promise<ComputerMoveResponse> {
+  const res = await apiFetch("/computer-move", {
+    method: "POST",
+    body: JSON.stringify(computerMoveRequest),
+  });
+
+  if (!res.ok) {
+    throw new Error(await errorMessage(res, `API error: ${res.status}`));
+  }
+
   return res.json();
 }

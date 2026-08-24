@@ -2,9 +2,10 @@ import { createContext, useContext, useRef, useState, ReactNode, useEffect, useC
 import { Chess } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
 import type { ChatResponse, GameResult, Message, SavedGame } from '../types'
-import { sendChatStream, sendAudioChatStream, computerMove, analyzeMove } from '../api'
+import { sendChatStream, sendAudioChatStream } from '@/api/chat'
+import { analyzeMove } from '@/api/analysis'
 import { describeOutcome, formatVerboseHistory, getTurnFromFen } from '../utils'
-import { endGame, saveMove, undoMove as undoMoveRequest } from '@/api/game'
+import { computerMove, endGame, saveMove, undoMove as undoMoveRequest } from '@/api/game'
 import {
   DEFAULT_DIFFICULTY,
   readDifficulty,

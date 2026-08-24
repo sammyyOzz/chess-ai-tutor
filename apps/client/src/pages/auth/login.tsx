@@ -12,7 +12,7 @@ import {
   FieldContent,
 } from "@/components/ui/field"
 import { loginSchema, type LoginSchema } from "@/validations/auth"
-import { loginUser } from "@/api"
+import { loginUser } from "@/api/auth"
 import { useAuth } from "@/context/auth-context"
 
 function LoginPage() {

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { User } from '@/types'
-import { getMe } from '@/api'
+import { getMe } from '@/api/auth'
 import { config } from '@/config'
 import { setUnauthorizedHandler } from '@/api/http'
 

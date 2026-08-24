@@ -56,3 +56,15 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}): Pro
 
   return response;
 }
+
+/** Surfaces the API's own `detail` message ("Email already registered") instead
+ *  of a bare status code. */
+export async function errorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = await response.json();
+    if (typeof body?.detail === "string") return body.detail;
+  } catch {
+    // no JSON body — fall through
+  }
+  return fallback;
+}

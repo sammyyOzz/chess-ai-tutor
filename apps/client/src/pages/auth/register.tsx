@@ -12,7 +12,7 @@ import {
   FieldContent,
 } from "@/components/ui/field"
 import { registerSchema, type RegisterSchema } from "@/validations/auth"
-import { registerUser } from "@/api"
+import { registerUser } from "@/api/auth"
 import { useAuth } from "@/context/auth-context"
 
 function RegisterPage() {
