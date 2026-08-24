@@ -58,19 +58,41 @@ def compare_moves_service(fen: str, moves: list[str]) -> dict:
   return {"comparisons": results}
 
 
+def _reusable_prefix(cached_analysis: list[dict], moves: list[str]) -> int:
+  """How many leading cached entries still describe this game.
+
+  The cache is keyed by ply and only ever appended to, so a take-back leaves
+  entries describing moves that are no longer played. If the player then tries
+  a different line, the entry at that ply describes the wrong move entirely.
+  Both cases show up as the cached move no longer matching the actual one.
+  """
+  for i in range(min(len(cached_analysis), len(moves))):
+    if cached_analysis[i].get("move") != moves[i]:
+      return i
+  return min(len(cached_analysis), len(moves))
+
+
 def analyze_game_history_service(moves: list[str], game_id: str = None) -> dict:
   """Analyze each move in the game history and flag mistakes or blunders."""
 
-  already_analyzed = 0
-  cached_analysis = []
+  cached_entries = []
 
   if game_id:
     cached = get_cached_analysis(game_id)
     if cached:
-      cached_analysis = cached.get("analysis", [])
-      already_analyzed = len(cached_analysis)
-      if already_analyzed >= len(moves):
-        return cached
+      cached_entries = cached.get("analysis", [])
+
+  reusable = _reusable_prefix(cached_entries, moves)
+  cached_analysis = cached_entries[:reusable]
+  already_analyzed = len(cached_analysis)
+  # Anything dropped was describing a line that is no longer on the board.
+  cache_was_stale = len(cached_entries) != already_analyzed
+
+  if already_analyzed == len(moves):
+    result = {"analysis": cached_analysis}
+    if game_id and cache_was_stale:
+      set_cached_analysis(game_id=game_id, analysis=result)
+    return result
 
   board = chess.Board()
   for i in range(already_analyzed):

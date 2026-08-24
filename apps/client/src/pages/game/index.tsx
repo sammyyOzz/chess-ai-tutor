@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Plus, Undo2 } from 'lucide-react'
+import { Plus, Redo2, Undo2 } from 'lucide-react'
 import { Chessboard } from '@/components/chessboard/'
 import { Sidebar } from '@/components/sidebar'
 import { useChess } from '@/context/chess-context'
 import { useAuth } from '@/context/auth-context'
 import { fetchGame } from '@/api/game'
-import { getTurnFromFen } from '@/utils'
+import { formatVerboseHistory, getTurnFromFen } from '@/utils'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
 import { summariseAnalysis, useAnalysis } from '@/hooks/use-analysis'
@@ -29,8 +29,11 @@ function GamePage() {
     chessPosition,
     isComputerMoveLoading,
     undoLastMove,
+    redoLastMove,
     canUndo,
+    canRedo,
     isUndoing,
+    isRedoing,
     gameResult,
     difficulty,
     changeDifficulty,
@@ -63,10 +66,11 @@ function GamePage() {
   }, [params?.id])
 
   // The Chess instance is mutable, so re-derive whenever the position changes.
-  const { history, capturedByHuman, capturedByAi } = useMemo(() => {
+  const { history, uciHistory, capturedByHuman, capturedByAi } = useMemo(() => {
     const verbose = game.history({ verbose: true })
     return {
       history: game.history(),
+      uciHistory: formatVerboseHistory(verbose),
       capturedByHuman: verbose.filter((m) => m.color === 'w' && m.captured).map((m) => m.captured!),
       capturedByAi: verbose.filter((m) => m.color === 'b' && m.captured).map((m) => m.captured!),
     }
@@ -74,7 +78,7 @@ function GamePage() {
 
   const turn = getTurnFromFen(chessPosition)
 
-  const analysis = useAnalysis(_gameId, history.length)
+  const analysis = useAnalysis(_gameId, uciHistory)
   const summary = useMemo(() => summariseAnalysis(analysis, 'w'), [analysis])
 
   const handleUndo = async () => {
@@ -83,6 +87,15 @@ function GamePage() {
       setResultDismissed(false)
     } catch {
       toast.error('Could not take that move back')
+    }
+  }
+
+  const handleRedo = async () => {
+    try {
+      await redoLastMove()
+      setResultDismissed(false)
+    } catch {
+      toast.error('Could not replay that move')
     }
   }
 
@@ -119,6 +132,13 @@ function GamePage() {
               onClick={handleUndo}
               disabled={!canUndo}
               title={canUndo ? 'Take back your last move' : 'Nothing to take back yet'}
+            />
+            <RailButton
+              icon={Redo2}
+              label={isRedoing ? 'Redoing…' : 'Redo'}
+              onClick={handleRedo}
+              disabled={!canRedo}
+              title={canRedo ? 'Replay the move you took back' : 'Nothing to replay'}
             />
           </div>
         </aside>

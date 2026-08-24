@@ -5,7 +5,7 @@ import type { ChatResponse, GameResult, Message, SavedGame } from '../types'
 import { sendChatStream, sendAudioChatStream } from '@/api/chat'
 import { analyzeMove } from '@/api/analysis'
 import { describeOutcome, formatVerboseHistory, getTurnFromFen } from '../utils'
-import { computerMove, endGame, saveMove, undoMove as undoMoveRequest } from '@/api/game'
+import { computerMove, endGame, postMove, saveMove, undoMove as undoMoveRequest } from '@/api/game'
 import {
   DEFAULT_DIFFICULTY,
   readDifficulty,
@@ -26,8 +26,11 @@ interface ChessContextType {
   isComputerMoveLoading: boolean;
   restoreGame: (savedGame: SavedGame) => void;
   undoLastMove: () => Promise<void>;
+  redoLastMove: () => Promise<void>;
   canUndo: boolean;
+  canRedo: boolean;
   isUndoing: boolean;
+  isRedoing: boolean;
   gameResult: GameResult | null;
   difficulty: Difficulty;
   changeDifficulty: (difficulty: Difficulty) => void;
@@ -44,6 +47,12 @@ interface ChessContextType {
   // UI state
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
+}
+
+interface UndoneMove {
+  from: string;
+  to: string;
+  promotion?: string;
 }
 
 interface ThoughtEntry {
@@ -86,6 +95,9 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const [gameId, setGameId] = useState("")
   const [gameResult, setGameResult] = useState<GameResult | null>(null)
   const [isUndoing, setIsUndoing] = useState(false)
+  const [isRedoing, setIsRedoing] = useState(false)
+  // Moves taken back, in play order, waiting to be replayed.
+  const [redoStack, setRedoStack] = useState<UndoneMove[]>([])
   const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY)
 
   // Guards the one-off PATCH that closes the game out server-side.
@@ -95,7 +107,14 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const transcriptionRef = useRef<string>('')
   const initialMessageAnimatedRef = useRef(false)
 
-  const turn = getTurnFromFen(game.fen());
+  /* Read from the published position, not the mutable Chess instance: the
+     effect below sends `chessPosition` to the engine, so deriving the turn
+     from anywhere else lets the two disagree. While a take-back or a replay is
+     partway through, `game` is already several plies ahead of what has been
+     published, and a turn read from it would fire the engine against a stale
+     FEN — which is how a replay ended up with Stockfish supplying a move for
+     the wrong side. */
+  const turn = getTurnFromFen(chessPosition);
 
   useEffect(() => {
     if (!streamingContent || displayedContent.length >= streamingContent.length) {
@@ -190,6 +209,10 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       game.move({ from, to, promotion })
       setChessPosition(game.fen())
       syncGameResult()
+      // Branching off the line that was taken back discards the redo path, the
+      // same way an editor drops its redo stack once you type. Redo replays
+      // moves itself rather than going through here, so it keeps its stack.
+      setRedoStack([])
       return true
     } catch {
       return false
@@ -223,16 +246,25 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setChessPosition(game.fen())
     setGameResult(null)
     endedGameRef.current = ''
+    setRedoStack([])
   }
 
   /* Takes back a full turn — the AI's reply and the move that prompted it — so
      the player lands back on the position they were thinking about. The server
      goes first: if it rejects, the two boards stay in step. */
-  const undoLastMove = async () => {
-    const historyLength = game.history().length
-    if (!gameId || historyLength === 0 || loading || isComputerMoveLoading || isUndoing) return
+  const isBusy = () => loading || isComputerMoveLoading || isUndoing || isRedoing
 
-    const plies = Math.min(getTurnFromFen(game.fen()) === 'w' ? 2 : 1, historyLength)
+  const undoLastMove = async () => {
+    const verbose = game.history({ verbose: true })
+    if (!gameId || verbose.length === 0 || isBusy()) return
+
+    const plies = Math.min(getTurnFromFen(game.fen()) === 'w' ? 2 : 1, verbose.length)
+    const undone: UndoneMove[] = verbose.slice(-plies).map((move) => ({
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion,
+    }))
+
     setIsUndoing(true)
 
     try {
@@ -247,11 +279,49 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       setChessPosition(game.fen())
       setGameResult(null)
       endedGameRef.current = ''
+      setRedoStack((prev) => [...undone, ...prev])
+      analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
     } catch (error) {
       console.error('Failed to undo move:', error)
       throw error
     } finally {
       setIsUndoing(false)
+    }
+  }
+
+  /* Replays a whole turn back onto the board. The moves are pushed to the
+     mutable Chess instance first and the position published once at the end:
+     setting it per ply would flip `turn` to black mid-replay and let the
+     computer-move effect fire a fresh reply on top of the one being redone. */
+  const redoLastMove = async () => {
+    if (!gameId || redoStack.length === 0 || isBusy()) return
+
+    const plies = Math.min(2, redoStack.length)
+    const replaying = redoStack.slice(0, plies)
+
+    setIsRedoing(true)
+
+    try {
+      for (const move of replaying) {
+        game.move({ from: move.from, to: move.to, promotion: move.promotion ?? 'q' })
+        await postMove(gameId, {
+          from_square: move.from,
+          to_square: move.to,
+          promotion: move.promotion,
+          fen_after: game.fen(),
+        })
+      }
+
+      setRedoStack((prev) => prev.slice(plies))
+      setChessPosition(game.fen())
+      syncGameResult()
+      analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
+    } catch (error) {
+      // The board and the server may now disagree, so reload rather than guess.
+      console.error('Failed to redo move:', error)
+      throw error
+    } finally {
+      setIsRedoing(false)
     }
   }
 
@@ -462,6 +532,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
     handleGameIdChange(savedGame.id)
     setChessPosition(game.fen())
+    setRedoStack([])
 
     // A game that was already finished should reopen showing its result, but
     // must not re-issue the PATCH that closed it.
@@ -473,12 +544,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   /* Re-derived every render; the Chess instance is mutable, and chessPosition
      changing is what triggers that render. Allowed after game over too, so a
      player can take back the move that lost it. */
-  const canUndo =
-    !!gameId &&
-    game.history().length > 0 &&
-    !loading &&
-    !isComputerMoveLoading &&
-    !isUndoing
+  const canUndo = !!gameId && game.history().length > 0 && !isBusy()
+  const canRedo = !!gameId && redoStack.length > 0 && !isBusy()
 
   return (
     <ChessContext.Provider
@@ -502,8 +569,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         setSidebarOpen,
         restoreGame,
         undoLastMove,
+        redoLastMove,
         canUndo,
+        canRedo,
         isUndoing,
+        isRedoing,
         gameResult,
         difficulty,
         changeDifficulty,

@@ -33,20 +33,31 @@ export async function deleteGame(gameId: string): Promise<void> {
   }
 }
 
-export function saveMove(
-  gameId: string,
-  move: {
-    from_square: string;
-    to_square: string;
-    promotion?: string;
-    fen_after: string;
-  },
-) {
-  apiFetch(`/games/${gameId}/moves`, {
+export interface MovePayload {
+  from_square: string;
+  to_square: string;
+  promotion?: string;
+  fen_after: string;
+}
+
+/** Awaited form. Replaying a line needs the moves to land in order, since the
+ *  server validates each one against the position it already holds. */
+export async function postMove(gameId: string, move: MovePayload): Promise<SavedGame> {
+  const res = await apiFetch(`/games/${gameId}/moves`, {
     method: "POST",
     body: JSON.stringify(move),
     keepalive: true,
-  }).catch((error) => {
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to save move");
+  }
+
+  return res.json();
+}
+
+export function saveMove(gameId: string, move: MovePayload) {
+  postMove(gameId, move).catch((error) => {
     console.error("Failed to save move:", error);
   });
 }
