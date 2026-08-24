@@ -8,6 +8,7 @@ from api.api.routes.game import game_router
 from api.api.routes.analysis import analysis_router
 from api.api.routes.chat import chat_router
 from api.api.routes.auth import auth_router
+from api.core.config import config
 
 
 setup_logging()
@@ -20,7 +21,7 @@ app.add_middleware(RequestIDMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=config.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

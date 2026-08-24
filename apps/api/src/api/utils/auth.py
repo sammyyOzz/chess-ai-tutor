@@ -10,9 +10,10 @@ def hash_password(password: str) -> str:
 def verify_password(plain: str, hashed: str) -> bool:
   return bcrypt.checkpw(plain.encode(), hashed.encode())
 
-def create_access_token(data: dict, expires_minutes: int = 60) -> str:
+def create_access_token(data: dict, expires_minutes: int | None = None) -> str:
   payload = data.copy()
-  payload["exp"] = datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
+  minutes = config.JWT_EXPIRE_MINUTES if expires_minutes is None else expires_minutes
+  payload["exp"] = datetime.now(timezone.utc) + timedelta(minutes=minutes)
   return jwt.encode(payload, config.JWT_SECRET, algorithm="HS256")
 
 def decode_token(token: str) -> dict:

@@ -1,7 +1,11 @@
 from api.core.logging import get_logger
-from fastapi import APIRouter
-from fastapi import BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from sqlalchemy.orm import Session
 from api.api.models import AnalyzeRequest
+from api.api.rate_limit import engine_rate_limit
+from api.core.database import get_db
+from api.models.user import User
+from api.services.game import get_game
 from api.tasks.analysis import analyze_move_background
 
 logger = get_logger(__name__)
@@ -9,13 +13,32 @@ logger = get_logger(__name__)
 
 analysis_router = APIRouter()
 
+
+def _require_own_game(db: Session, game_id: str, user: User) -> None:
+  try:
+    game = get_game(db, game_id, user.id)
+  except Exception:
+    # A malformed uuid raises inside the driver rather than returning None.
+    game = None
+
+  if not game:
+    raise HTTPException(status_code=404, detail="Game not found")
+
+
 @analysis_router.post("/analyze/{game_id}")
-async def trigger_analysis(game_id: str, body: AnalyzeRequest, background_tasks: BackgroundTasks):
+async def trigger_analysis(
+  game_id: str,
+  body: AnalyzeRequest,
+  background_tasks: BackgroundTasks,
+  db: Session = Depends(get_db),
+  current_user: User = Depends(engine_rate_limit),
+):
+  _require_own_game(db, game_id, current_user)
+
   logger.info(f"Analysis triggered for game_id: {game_id}, moves: {len(body.game_history)}")
 
   background_tasks.add_task(analyze_move_background.delay, game_id, body.game_history)
 
   logger.info(f"Analysis task queued for game_id: {game_id}")
-  
-  return {"status": "analysis started"}
 
+  return {"status": "analysis started"}

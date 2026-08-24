@@ -23,11 +23,24 @@ class Config(BaseSettings):
     # JWT
     # ================================
     JWT_SECRET: str
+    # A game outlasts an hour easily; a short-lived token used to log players
+    # out mid-match. Default to a week.
+    JWT_EXPIRE_MINUTES: int = 60 * 24 * 7
 
     # ================================
     # DATABASE
     # ================================
     DATABASE_URL: str
+
+    # ================================
+    # CORS
+    # ================================
+    # Comma-separated list of browser origins allowed to call the API.
+    CORS_ORIGINS: str = "http://localhost:5173"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     model_config = SettingsConfigDict(env_file=".env")
 

@@ -1,7 +1,12 @@
 from api.core.logging import get_logger
-from fastapi import Request, APIRouter, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 from api.api.models import TextChatRequest
+from api.api.rate_limit import agent_rate_limit
+from api.core.database import get_db
+from api.models.user import User
+from api.services.game import get_game
 from api.agents.graph import run_agents_streaming
 from api.agents.utils.transcribe import transcribe_audio
 
@@ -18,12 +23,32 @@ def format_sse_event(data: dict) -> str:
   """Format data as an SSE event."""
   return f"data: {json.dumps(data)}\n\n"
 
+
+def require_own_game(db: Session, game_id: str, user: User) -> None:
+  """The tutor keys its analysis cache by game_id, so an unchecked id would let
+  one account read another's engine analysis."""
+  try:
+    game = get_game(db, game_id, user.id)
+  except Exception:
+    # A malformed uuid raises inside the driver rather than returning None.
+    game = None
+
+  if not game:
+    raise HTTPException(status_code=404, detail="Game not found")
+
+
 # =======================================================================
 # AGENT ROUTES
 # =======================================================================
 
 @agent_router.post("/text-chat")
-def text_chat(request: Request, payload: TextChatRequest) -> StreamingResponse:
+def text_chat(
+  payload: TextChatRequest,
+  db: Session = Depends(get_db),
+  current_user: User = Depends(agent_rate_limit),
+) -> StreamingResponse:
+  require_own_game(db, payload.game_id, current_user)
+
   # Convert conversation history to LangChain message format
   conversation_history = [
     {"role": msg.role, "content": msg.content}
@@ -56,22 +81,28 @@ async def audio_chat(
     game_id: str = Form(...),
     audio: UploadFile = File(...),
     game_state_fen: str = Form(...),
-    game_history: list[str] = [],
-    messages: str = Form(default="[]")
+    game_history: str = Form(default="[]"),
+    messages: str = Form(default="[]"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(agent_rate_limit),
 ) -> StreamingResponse:
+  require_own_game(db, game_id, current_user)
 
   audio_bytes = await audio.read()
   transcription = transcribe_audio(audio_bytes, audio.filename or "audio.webm")
 
-  print("======================================================================================")
-  print(f"Transcription: {transcription}")
-  print("======================================================================================")
+  logger.info("Transcription for game_id %s: %s", game_id, transcription)
 
-  # Parse conversation history from form data
+  # Both arrive as JSON strings in the form body.
   try:
     conversation_history = json.loads(messages)
   except json.JSONDecodeError:
     conversation_history = []
+
+  try:
+    parsed_history = json.loads(game_history)
+  except json.JSONDecodeError:
+    parsed_history = []
 
   def event_generator():
     # First yield the transcription as a thought
@@ -85,7 +116,7 @@ async def audio_chat(
       game_id=game_id,
       query=transcription,
       game_state_fen=game_state_fen,
-      game_history=game_history,
+      game_history=parsed_history,
       transcription=transcription,
       conversation_history=conversation_history
     ):
