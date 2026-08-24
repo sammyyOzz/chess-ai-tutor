@@ -1,0 +1,91 @@
+import { useEffect, useRef, useState } from "react";
+import { fetchAnalysis } from "@/api";
+import type { MoveAnalysis } from "@/types";
+
+const RETRY_DELAY_MS = 1500;
+const MAX_ATTEMPTS = 6;
+
+/**
+ * Polls the cached engine analysis for a game.
+ *
+ * Analysis is produced by a Celery worker after each move, so it lags the board
+ * by a second or two. This retries until the analysis has caught up with the
+ * move count, then stops — there is nothing to poll for once it has.
+ */
+export function useAnalysis(gameId: string, moveCount: number) {
+  const [analysis, setAnalysis] = useState<MoveAnalysis[]>([]);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!gameId) {
+      setAnalysis([]);
+      return;
+    }
+
+    let cancelled = false;
+    let attempts = 0;
+
+    const poll = async () => {
+      if (cancelled) return;
+      attempts += 1;
+
+      try {
+        const next = await fetchAnalysis(gameId);
+        if (cancelled) return;
+
+        setAnalysis(next);
+
+        // Still behind the board — the worker has not finished this move yet.
+        if (next.length < moveCount && attempts < MAX_ATTEMPTS) {
+          timerRef.current = setTimeout(poll, RETRY_DELAY_MS);
+        }
+      } catch {
+        // Analysis is a nice-to-have; a failure should never break the game.
+        if (!cancelled && attempts < MAX_ATTEMPTS) {
+          timerRef.current = setTimeout(poll, RETRY_DELAY_MS);
+        }
+      }
+    };
+
+    timerRef.current = setTimeout(poll, RETRY_DELAY_MS);
+
+    return () => {
+      cancelled = true;
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [gameId, moveCount]);
+
+  return analysis;
+}
+
+export interface AnalysisSummary {
+  analysed: number;
+  good: number;
+  inaccuracies: number;
+  mistakes: number;
+  blunders: number;
+  accuracy: number | null;
+}
+
+/** Summarises one side's moves. The player is white, so its plies are even. */
+export function summariseAnalysis(
+  analysis: MoveAnalysis[],
+  side: "w" | "b" = "w",
+): AnalysisSummary {
+  const offset = side === "w" ? 0 : 1;
+  const mine = analysis.filter((_, index) => index % 2 === offset);
+
+  const count = (kind: MoveAnalysis["classification"]) =>
+    mine.filter((entry) => entry.classification === kind).length;
+
+  const good = count("good");
+
+  return {
+    analysed: mine.length,
+    good,
+    inaccuracies: count("inaccuracy"),
+    mistakes: count("mistake"),
+    blunders: count("blunder"),
+    accuracy: mine.length ? Math.round((good / mine.length) * 100) : null,
+  };
+}

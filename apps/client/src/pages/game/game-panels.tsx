@@ -1,6 +1,8 @@
 import { Brain, Crosshair, MapPin, Star, TriangleAlert, User, Bot } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { DIFFICULTIES, DIFFICULTY_INFO, type Difficulty } from '@/lib/difficulty'
+import type { AnalysisSummary } from '@/hooks/use-analysis'
+import type { MoveAnalysis, MoveClassification } from '@/types'
 import './game-panels.css'
 
 type Accent = 'human' | 'ai'
@@ -115,29 +117,41 @@ export function CapturedPanel({
   )
 }
 
-const stats = [
-  { icon: Crosshair, label: 'Accuracy' },
-  { icon: Star, label: 'Best move' },
-  { icon: TriangleAlert, label: 'Mistakes' },
-  { icon: MapPin, label: 'Blunders' },
-]
+const CLASSIFICATION_STYLE: Record<MoveClassification, { label: string; tint: string }> = {
+  good: { label: 'Good', tint: 'text-emerald-400' },
+  inaccuracy: { label: 'Inaccuracy', tint: 'text-yellow-400' },
+  mistake: { label: 'Mistake', tint: 'text-orange-400' },
+  blunder: { label: 'Blunder', tint: 'text-red-400' },
+}
 
-/* Move analysis is fire-and-forget server-side and never returns to the client,
-   so every value here is a placeholder until an endpoint exposes them. */
-export function StatsPanel() {
+export function StatsPanel({ summary }: { summary: AnalysisSummary }) {
+  const rows = [
+    { icon: Crosshair, label: 'Accuracy', value: summary.accuracy === null ? '—' : `${summary.accuracy}%`, tint: 'text-[#c7d3e6]' },
+    { icon: Star, label: 'Good moves', value: summary.analysed ? summary.good : '—', tint: CLASSIFICATION_STYLE.good.tint },
+    { icon: TriangleAlert, label: 'Mistakes', value: summary.analysed ? summary.mistakes : '—', tint: CLASSIFICATION_STYLE.mistake.tint },
+    { icon: MapPin, label: 'Blunders', value: summary.analysed ? summary.blunders : '—', tint: CLASSIFICATION_STYLE.blunder.tint },
+  ]
+
   return (
-    <div className="gp-human gp-panel p-3" title="Move analysis is not surfaced to the client yet">
+    <div className="gp-human gp-panel p-3">
       <PanelTitle>Game stats</PanelTitle>
       <hr className="gp-rule mt-2.5 mb-2.5" />
       <ul className="flex flex-col gap-2.5">
-        {stats.map(({ icon: Icon, label }) => (
+        {rows.map(({ icon: Icon, label, value, tint }) => (
           <li key={label} className="flex items-center gap-2 text-xs">
             <Icon className="size-3.5 shrink-0 text-[#4d5d7a]" strokeWidth={1.75} />
             <span className="tracking-wide text-[#8b9bb8] uppercase">{label}</span>
-            <span className="ml-auto text-[#5f6f8c]">—</span>
+            <span className={`ml-auto font-semibold ${value === '—' ? 'text-[#5f6f8c]' : tint}`}>
+              {value}
+            </span>
           </li>
         ))}
       </ul>
+      <p className="mt-2.5 text-[11px] leading-relaxed text-[#5f6f8c]">
+        {summary.analysed
+          ? `Engine-reviewed ${summary.analysed} of your moves.`
+          : 'Analysing your moves…'}
+      </p>
     </div>
   )
 }
@@ -173,7 +187,13 @@ export function ThinkingPanel({ isThinking }: { isThinking: boolean }) {
   )
 }
 
-export function MoveList({ history }: { history: string[] }) {
+export function MoveList({
+  history,
+  analysis,
+}: {
+  history: string[]
+  analysis: MoveAnalysis[]
+}) {
   const pairs = []
   for (let i = 0; i < history.length; i += 2) {
     pairs.push({ number: i / 2 + 1, white: history[i], black: history[i + 1] })
@@ -181,7 +201,7 @@ export function MoveList({ history }: { history: string[] }) {
   const lastIndex = history.length - 1
 
   return (
-    <div className="shrink-0 px-4 pb-4">
+    <div className="shrink-0 px-3 pb-3 sm:px-4 sm:pb-4">
       <div className="gp-human gp-panel px-4 py-3">
         <PanelTitle>Move list</PanelTitle>
         <hr className="gp-rule mt-2.5 mb-2" />
@@ -193,8 +213,18 @@ export function MoveList({ history }: { history: string[] }) {
               {pairs.map((pair, pairIndex) => (
                 <li key={pair.number} className="flex items-center gap-2">
                   <span className="text-[#5f6f8c]">{pair.number}.</span>
-                  <Move san={pair.white} isLast={pairIndex * 2 === lastIndex} />
-                  {pair.black && <Move san={pair.black} isLast={pairIndex * 2 + 1 === lastIndex} />}
+                  <Move
+                    san={pair.white}
+                    isLast={pairIndex * 2 === lastIndex}
+                    classification={analysis[pairIndex * 2]?.classification}
+                  />
+                  {pair.black && (
+                    <Move
+                      san={pair.black}
+                      isLast={pairIndex * 2 + 1 === lastIndex}
+                      classification={analysis[pairIndex * 2 + 1]?.classification}
+                    />
+                  )}
                 </li>
               ))}
             </ol>
@@ -205,16 +235,45 @@ export function MoveList({ history }: { history: string[] }) {
   )
 }
 
-function Move({ san, isLast }: { san: string; isLast: boolean }) {
+/* A dot rather than recolouring the move itself, so the "current move"
+   highlight stays readable underneath it. */
+const DOT_COLOUR: Record<MoveClassification, string> = {
+  good: '',
+  inaccuracy: 'bg-yellow-400',
+  mistake: 'bg-orange-400',
+  blunder: 'bg-red-400',
+}
+
+function Move({
+  san,
+  isLast,
+  classification,
+}: {
+  san: string
+  isLast: boolean
+  classification?: MoveClassification
+}) {
+  const dot = classification ? DOT_COLOUR[classification] : ''
+
   return (
     <span
-      className={`rounded px-1.5 py-0.5 font-medium ${
+      className={`relative rounded px-1.5 py-0.5 font-medium ${
         isLast
           ? 'bg-[#12a5ff] text-[#03101d] shadow-[0_0_16px_-2px_rgba(18,165,255,0.75)]'
           : 'text-[#c7d3e6]'
       }`}
+      title={classification ? CLASSIFICATION_STYLE[classification].label : undefined}
     >
       {san}
+      {dot && (
+        <span
+          className={`absolute -top-0.5 -right-0.5 size-1.5 rounded-full ${dot}`}
+          aria-hidden
+        />
+      )}
+      {classification && classification !== 'good' && (
+        <span className="sr-only"> ({CLASSIFICATION_STYLE[classification].label})</span>
+      )}
     </span>
   )
 }

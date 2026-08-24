@@ -1,4 +1,4 @@
-import type { ChatResponse, ChatRequest, StreamChunk, Message, ComputerMoveResponse, ComputerMoveRequest, User } from './types'
+import type { ChatResponse, ChatRequest, StreamChunk, Message, ComputerMoveResponse, ComputerMoveRequest, MoveAnalysis, User } from './types'
 import { config } from '@/config'
 import { apiFetch } from '@/api/http'
 
@@ -205,4 +205,17 @@ export function analyzeMove(gameId: string, gameHistory: string[]) {
   }).catch(error => {
     console.error('Analysis request failed:', error)
   })
+}
+
+/** Reads whatever the background worker has classified so far. Entry `i`
+ *  describes ply `i` of the game. */
+export async function fetchAnalysis(gameId: string): Promise<MoveAnalysis[]> {
+  const response = await apiFetch(`/analyze/${gameId}`)
+
+  if (!response.ok) {
+    throw new Error(`API error: ${response.status}`)
+  }
+
+  const data = await response.json()
+  return data.analysis ?? []
 }

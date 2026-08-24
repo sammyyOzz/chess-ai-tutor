@@ -9,6 +9,7 @@ import { fetchGame } from '@/api/game'
 import { getTurnFromFen } from '@/utils'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
+import { summariseAnalysis, useAnalysis } from '@/hooks/use-analysis'
 import { GameOverDialog } from './game-over-dialog'
 import {
   CapturedPanel,
@@ -73,6 +74,9 @@ function GamePage() {
 
   const turn = getTurnFromFen(chessPosition)
 
+  const analysis = useAnalysis(_gameId, history.length)
+  const summary = useMemo(() => summariseAnalysis(analysis, 'w'), [analysis])
+
   const handleUndo = async () => {
     try {
       await undoLastMove()
@@ -104,7 +108,7 @@ function GamePage() {
             <CapturedPanel accent="human" pieces={capturedByHuman} color="b" />
           </div>
           <div className="hidden lg:block">
-            <StatsPanel />
+            <StatsPanel summary={summary} />
           </div>
 
           <div className="flex shrink-0 gap-2 max-lg:items-center lg:mt-auto lg:flex-col lg:pt-3">
@@ -142,7 +146,7 @@ function GamePage() {
             </div>
           </div>
 
-          <MoveList history={history} />
+          <MoveList history={history} analysis={analysis} />
         </div>
 
         <aside

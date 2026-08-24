@@ -103,6 +103,15 @@ export interface SavedGameHistoryItem {
   fen_after: string;
 }
 
+export type MoveClassification = 'good' | 'inaccuracy' | 'mistake' | 'blunder'
+
+export interface MoveAnalysis {
+  move: string;
+  best_move: string | null;
+  classification: MoveClassification;
+  eval_loss: number;
+}
+
 export interface GameResult {
   outcome: 'win' | 'loss' | 'draw';
   title: string;
