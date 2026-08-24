@@ -469,6 +469,49 @@
   color: #8b9bb4;
 }
 
+/* Below lg the game page stacks vertically, so the chat cannot keep a 450px
+   column to itself — it becomes a drawer over the board instead, leaving just
+   its toggle on screen when closed. */
+@media (max-width: 1023px) {
+  .sidebar {
+    position: fixed;
+    top: 75px;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    border-left: none;
+  }
+
+  .sidebar.open {
+    width: min(100%, 420px);
+    border-left: 1px solid #0f3460;
+    box-shadow: -18px 0 44px rgba(0, 0, 0, 0.55);
+  }
+
+  /* Collapsed: no panel, just a tappable toggle floating over the board. */
+  .sidebar.closed {
+    width: 52px;
+    background: transparent;
+    pointer-events: none;
+  }
+
+  /* Floated to the bottom-right like a chat button, so it cannot land on top
+     of the New game / Undo controls in the rail above the board. */
+  .sidebar.closed .sidebar-toggle {
+    pointer-events: auto;
+    top: auto;
+    left: auto;
+    right: 12px;
+    bottom: 16px;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    background: #16213e;
+    border: 1px solid #0f3460;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .voice-panel-aura,
   .voice-wave-bar,

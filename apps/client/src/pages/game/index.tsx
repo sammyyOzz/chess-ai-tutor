@@ -89,7 +89,7 @@ function GamePage() {
   return (
     <GameLayout>
       <div
-        className="flex min-h-[calc(100vh-75px)] flex-col overflow-hidden lg:h-[calc(100vh-75px)] lg:min-h-0 lg:flex-row"
+        className="flex min-h-[calc(100vh-75px)] flex-col lg:h-[calc(100vh-75px)] lg:min-h-0 lg:flex-row lg:overflow-hidden"
         style={{
           background:
             'radial-gradient(120% 80% at 50% 0%, #0a1524 0%, #050c14 55%, #03080e 100%)',
@@ -98,10 +98,10 @@ function GamePage() {
         {/* Player cards sit side by side above the board on narrow screens, and
             split into the two rails from lg up. */}
         <aside
-          className="gp-rail gp-human order-1 flex shrink-0 gap-3 p-3 max-lg:overflow-x-auto lg:order-none lg:w-[230px] lg:flex-col lg:overflow-y-auto"
+          className="gp-rail gp-human order-1 flex shrink-0 flex-wrap items-start gap-3 p-3 lg:order-none lg:w-[230px] lg:flex-col lg:flex-nowrap lg:items-stretch lg:overflow-y-auto"
           style={{ ['--gp-wash-x' as string]: '20%' }}
         >
-          <div className="min-w-[220px] flex-1 lg:min-w-0">
+          <div className="min-w-[240px] flex-1 lg:min-w-0 lg:flex-none">
             <PlayerCard accent="human" name={user?.username || 'You'} isTurn={turn === 'w'} />
           </div>
           <div className="hidden lg:block">
@@ -111,7 +111,7 @@ function GamePage() {
             <StatsPanel summary={summary} />
           </div>
 
-          <div className="flex shrink-0 gap-2 max-lg:items-center lg:mt-auto lg:flex-col lg:pt-3">
+          <div className="flex shrink-0 flex-wrap gap-2 max-lg:items-start lg:mt-auto lg:w-full lg:flex-col lg:pt-3">
             <RailButton icon={Plus} label="New game" onClick={() => navigate('/game')} />
             <RailButton
               icon={Undo2}
@@ -126,17 +126,14 @@ function GamePage() {
         <div className="order-2 flex min-w-0 flex-1 flex-col lg:order-none">
           {/* Size container so the board can be squared against whichever axis is
               tighter; clamping one axis alone lets aspect-square lose to h-full. */}
-          <div
-            className="flex min-h-0 flex-1 items-center justify-center p-3 sm:p-4"
-            style={{ containerType: 'size' }}
-          >
-            <div
-              className="relative w-full max-w-[min(100cqw,720px)] lg:w-[min(100cqw,100cqh,720px)]"
-              style={{ aspectRatio: '1' }}
-            >
+          <div className="gp-board-area flex min-h-0 flex-1 items-center justify-center p-3 sm:p-4">
+            <div className="gp-board-fit relative">
+              {/* Bleeds 48px past the board, which overflows the viewport once
+                  the board is full-width; purely decorative, so it is dropped
+                  on the stacked layout. */}
               <div
                 aria-hidden
-                className="pointer-events-none absolute -inset-12 -z-10"
+                className="pointer-events-none absolute -inset-12 -z-10 hidden lg:block"
                 style={{
                   background:
                     'radial-gradient(50% 50% at 50% 50%, rgba(30,90,160,0.18), transparent 70%)',
@@ -150,10 +147,10 @@ function GamePage() {
         </div>
 
         <aside
-          className="gp-rail gp-ai order-3 flex shrink-0 gap-3 p-3 max-lg:overflow-x-auto lg:order-none lg:w-[230px] lg:flex-col lg:overflow-y-auto"
+          className="gp-rail gp-ai order-3 flex shrink-0 flex-wrap items-start gap-3 p-3 lg:order-none lg:w-[230px] lg:flex-col lg:flex-nowrap lg:items-stretch lg:overflow-y-auto"
           style={{ ['--gp-wash-x' as string]: '80%' }}
         >
-          <div className="min-w-[220px] flex-1 lg:min-w-0">
+          <div className="min-w-[240px] flex-1 lg:min-w-0 lg:flex-none">
             <PlayerCard accent="ai" name="AI" isTurn={turn === 'b'} />
           </div>
           <div className="hidden lg:block">
@@ -163,7 +160,7 @@ function GamePage() {
             <ThinkingPanel isThinking={isComputerMoveLoading} />
           </div>
 
-          <div className="min-w-[200px] shrink-0 lg:mt-auto lg:min-w-0 lg:pt-3">
+          <div className="min-w-[200px] flex-1 shrink-0 lg:mt-auto lg:w-full lg:min-w-0 lg:flex-none lg:pt-3">
             <DifficultyPanel
               value={difficulty}
               onChange={changeDifficulty}

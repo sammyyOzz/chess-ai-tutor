@@ -299,7 +299,7 @@ export function RailButton({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`${accentClass[accent]} gp-panel gp-panel--sm gp-btn flex w-full items-center gap-2.5 px-3 py-2.5 text-xs font-semibold tracking-wide text-[#c7d3e6] uppercase transition-shadow disabled:cursor-not-allowed`}
+      className={`${accentClass[accent]} gp-panel gp-panel--sm gp-btn flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap text-[#c7d3e6] uppercase transition-shadow disabled:cursor-not-allowed lg:w-full`}
     >
       <Icon className="size-4 shrink-0" strokeWidth={1.75} />
       {label}

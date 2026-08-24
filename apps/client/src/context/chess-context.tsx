@@ -72,7 +72,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const [chessPosition, setChessPosition] = useState(game.fen())
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  // Below lg the chat is a drawer over the board, so it must not open on top
+  // of the game by default.
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth >= 1024
+  )
   const [streamingContent, setStreamingContent] = useState('')
   const [displayedContent, setDisplayedContent] = useState('')
   const [thoughtProcess, setThoughtProcess] = useState<ThoughtEntry[]>([])

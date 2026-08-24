@@ -235,3 +235,23 @@
 .gp-btn:disabled {
   opacity: 0.45;
 }
+
+/* The board squares itself against whichever axis is tighter, but container
+   queries need a definite height — which only the lg row layout has. Below
+   that the board is simply as wide as the column. */
+.gp-board-fit {
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 1;
+}
+
+@media (min-width: 1024px) {
+  .gp-board-area {
+    container-type: size;
+  }
+
+  .gp-board-fit {
+    width: min(100cqw, 100cqh, 720px);
+    max-width: none;
+  }
+}
