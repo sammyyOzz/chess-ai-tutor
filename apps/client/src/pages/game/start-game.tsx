@@ -18,6 +18,13 @@ import { SavedGame } from '@/types'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
 import { useChess } from '@/context/chess-context'
+import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTIES,
+  DIFFICULTY_INFO,
+  writeDifficulty,
+  type Difficulty,
+} from '@/lib/difficulty'
 
 function StartGame() {
   const navigate = useNavigate()
@@ -29,6 +36,7 @@ function StartGame() {
   const [isCreating, setIsCreating] = useState(false)
   const [gameToDelete, setGameToDelete] = useState<SavedGame | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY)
 
   useEffect(() => {
     loadGames()
@@ -52,6 +60,8 @@ function StartGame() {
     try {
       const response = await createGame()
       if (response.id) {
+        // Store before navigating so the game page reads the chosen level.
+        writeDifficulty(response.id, difficulty)
         handleGameIdChange(response.id)
         navigate(`/game/${response.id}`)
       } else {
@@ -125,11 +135,40 @@ function StartGame() {
         </div>
 
         {/* New Game Card */}
-        <div className="mb-10">
+        <div className="mb-10 max-w-md">
+          <div className="mb-3">
+            <p className="mb-2 text-sm font-medium text-gray-300">AI strength</p>
+            <div className="flex flex-wrap gap-2">
+              {DIFFICULTIES.map((level) => {
+                const isActive = level === difficulty
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setDifficulty(level)}
+                    aria-pressed={isActive}
+                    className={`rounded-lg border px-3 py-2 text-left transition-colors ${
+                      isActive
+                        ? 'border-[#e2b96f] bg-[#e2b96f]/10 text-[#e2b96f]'
+                        : 'border-[#0f3460] bg-[#16213e] text-gray-300 hover:border-[#e2b96f]/50'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold">
+                      {DIFFICULTY_INFO[level].label}
+                    </span>
+                    <span className="block text-xs opacity-70">
+                      {DIFFICULTY_INFO[level].description}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
           <button
             onClick={handleNewGame}
             disabled={isCreating}
-            className="w-full max-w-md group relative overflow-hidden rounded-xl bg-linear-to-r from-[#e2b96f] to-[#d4a85c] p-6 text-left transition-all hover:shadow-lg hover:shadow-[#e2b96f]/20 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full group relative overflow-hidden rounded-xl bg-linear-to-r from-[#e2b96f] to-[#d4a85c] p-6 text-left transition-all hover:shadow-lg hover:shadow-[#e2b96f]/20 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <div className="relative z-10 flex items-center justify-between">
               <div>

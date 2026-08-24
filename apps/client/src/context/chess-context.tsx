@@ -1,10 +1,16 @@
 import { createContext, useContext, useRef, useState, ReactNode, useEffect, useCallback } from 'react'
 import { Chess } from 'chess.js'
 import type { Square, Piece } from 'react-chessboard/dist/chessboard/types'
-import type { ChatResponse, Message, SavedGame } from '../types'
+import type { ChatResponse, GameResult, Message, SavedGame } from '../types'
 import { sendChatStream, sendAudioChatStream, computerMove, analyzeMove } from '../api'
-import { formatVerboseHistory, getTurnFromFen } from '../utils'
-import { saveMove } from '@/api/game'
+import { describeOutcome, formatVerboseHistory, getTurnFromFen } from '../utils'
+import { endGame, saveMove, undoMove as undoMoveRequest } from '@/api/game'
+import {
+  DEFAULT_DIFFICULTY,
+  readDifficulty,
+  writeDifficulty,
+  type Difficulty,
+} from '@/lib/difficulty'
 
 
 interface ChessContextType {
@@ -18,6 +24,12 @@ interface ChessContextType {
   resetGame: () => void;
   isComputerMoveLoading: boolean;
   restoreGame: (savedGame: SavedGame) => void;
+  undoLastMove: () => Promise<void>;
+  canUndo: boolean;
+  isUndoing: boolean;
+  gameResult: GameResult | null;
+  difficulty: Difficulty;
+  changeDifficulty: (difficulty: Difficulty) => void;
 
   // Chat state
   messages: Message[];
@@ -67,6 +79,12 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const [isInitialMessageAnimating, setIsInitialMessageAnimating] = useState(true)
   const [isComputerMoveLoading, setIsComputerMoveLoading] = useState(false)
   const [gameId, setGameId] = useState("")
+  const [gameResult, setGameResult] = useState<GameResult | null>(null)
+  const [isUndoing, setIsUndoing] = useState(false)
+  const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY)
+
+  // Guards the one-off PATCH that closes the game out server-side.
+  const endedGameRef = useRef("")
 
   const finalResponseRef = useRef<ChatResponse | null>(null)
   const transcriptionRef = useRef<string>('')
@@ -119,7 +137,10 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
       setIsComputerMoveLoading(true);
 
-      const res = await computerMove({ game_state_fen: chessPosition });
+      const res = await computerMove({
+        game_state_fen: chessPosition,
+        difficulty,
+      });
 
       const fromSquare = `${res.best_move[0]}${res.best_move[1]}`;
       const toSquare = `${res.best_move[2]}${res.best_move[3]}`;
@@ -143,10 +164,27 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   }, [turn])
 
 
+  /* Called after every applied move. chess.js is mutable, so the result has to
+     be re-derived from the live instance rather than from state. */
+  const syncGameResult = useCallback(() => {
+    const result = describeOutcome(game)
+    setGameResult(result)
+
+    if (result && gameId && endedGameRef.current !== gameId) {
+      endedGameRef.current = gameId
+      endGame(gameId, 'completed').catch((error) => {
+        console.error('Failed to mark game complete:', error)
+      })
+    }
+
+    return result
+  }, [game, gameId])
+
   const makeMove = (from: string, to: string, promotion = 'q'): boolean => {
     try {
       game.move({ from, to, promotion })
       setChessPosition(game.fen())
+      syncGameResult()
       return true
     } catch {
       return false
@@ -154,7 +192,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   }
 
   const onPieceDrop = (fromSquare: Square, toSquare: Square, _piece: Piece): boolean => {
-    if (isComputerMoveLoading) return false
+    if (isComputerMoveLoading || isUndoing) return false
+    if (gameResult) return false
     if (!toSquare) return false
 
     try {
@@ -177,6 +216,43 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const resetGame = () => {
     game.reset()
     setChessPosition(game.fen())
+    setGameResult(null)
+    endedGameRef.current = ''
+  }
+
+  /* Takes back a full turn — the AI's reply and the move that prompted it — so
+     the player lands back on the position they were thinking about. The server
+     goes first: if it rejects, the two boards stay in step. */
+  const undoLastMove = async () => {
+    const historyLength = game.history().length
+    if (!gameId || historyLength === 0 || loading || isComputerMoveLoading || isUndoing) return
+
+    const plies = Math.min(getTurnFromFen(game.fen()) === 'w' ? 2 : 1, historyLength)
+    setIsUndoing(true)
+
+    try {
+      for (let i = 0; i < plies; i++) {
+        await undoMoveRequest(gameId)
+      }
+
+      for (let i = 0; i < plies; i++) {
+        game.undo()
+      }
+
+      setChessPosition(game.fen())
+      setGameResult(null)
+      endedGameRef.current = ''
+    } catch (error) {
+      console.error('Failed to undo move:', error)
+      throw error
+    } finally {
+      setIsUndoing(false)
+    }
+  }
+
+  const changeDifficulty = (next: Difficulty) => {
+    setDifficulty(next)
+    writeDifficulty(gameId, next)
   }
 
   const handleResponse = (response: ChatResponse, updatedMessages: Message[]) => {
@@ -364,6 +440,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
   const handleGameIdChange = (id: string) => {
     setGameId(id)
+    setDifficulty(readDifficulty(id))
   }
 
   const restoreGame = (savedGame: SavedGame) => {
@@ -380,7 +457,23 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
     handleGameIdChange(savedGame.id)
     setChessPosition(game.fen())
+
+    // A game that was already finished should reopen showing its result, but
+    // must not re-issue the PATCH that closed it.
+    const result = describeOutcome(game)
+    setGameResult(result)
+    endedGameRef.current = result ? savedGame.id : ''
   }
+
+  /* Re-derived every render; the Chess instance is mutable, and chessPosition
+     changing is what triggers that render. Allowed after game over too, so a
+     player can take back the move that lost it. */
+  const canUndo =
+    !!gameId &&
+    game.history().length > 0 &&
+    !loading &&
+    !isComputerMoveLoading &&
+    !isUndoing
 
   return (
     <ChessContext.Provider
@@ -402,7 +495,13 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         sendAudioMessage,
         sidebarOpen,
         setSidebarOpen,
-        restoreGame
+        restoreGame,
+        undoLastMove,
+        canUndo,
+        isUndoing,
+        gameResult,
+        difficulty,
+        changeDifficulty,
       }}
     >
       {children}

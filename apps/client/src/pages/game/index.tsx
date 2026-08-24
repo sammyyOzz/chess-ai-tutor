@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Plus, Settings, Undo2 } from 'lucide-react'
+import { Plus, Undo2 } from 'lucide-react'
 import { Chessboard } from '@/components/chessboard/'
 import { Sidebar } from '@/components/sidebar'
 import { useChess } from '@/context/chess-context'
@@ -9,8 +9,10 @@ import { fetchGame } from '@/api/game'
 import { getTurnFromFen } from '@/utils'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
+import { GameOverDialog } from './game-over-dialog'
 import {
   CapturedPanel,
+  DifficultyPanel,
   MoveList,
   PlayerCard,
   RailButton,
@@ -19,10 +21,24 @@ import {
 } from './game-panels'
 
 function GamePage() {
-  const { restoreGame, handleGameIdChange, game, chessPosition, isComputerMoveLoading } = useChess()
+  const {
+    restoreGame,
+    handleGameIdChange,
+    game,
+    chessPosition,
+    isComputerMoveLoading,
+    undoLastMove,
+    canUndo,
+    isUndoing,
+    gameResult,
+    difficulty,
+    changeDifficulty,
+  } = useChess()
   const { user } = useAuth()
   const navigate = useNavigate()
   const params = useParams()
+
+  const [resultDismissed, setResultDismissed] = useState(false)
 
   const _gameId = String(params?.id)
 
@@ -32,14 +48,15 @@ function GamePage() {
           const response = await fetchGame(_gameId)
           restoreGame(response.game)
           handleGameIdChange(response.game.id)
-          
+
         } catch (error) {
           toast.error('Failed to load game')
           console.log('Error loading game:', error)
         }
     }
-    
+
     if (params?.id) {
+      setResultDismissed(false)
       loadGame()
     }
   }, [params?.id])
@@ -56,39 +73,62 @@ function GamePage() {
 
   const turn = getTurnFromFen(chessPosition)
 
+  const handleUndo = async () => {
+    try {
+      await undoLastMove()
+      setResultDismissed(false)
+    } catch {
+      toast.error('Could not take that move back')
+    }
+  }
+
   return (
     <GameLayout>
       <div
-        className="flex h-[calc(100vh-75px)] overflow-hidden"
+        className="flex min-h-[calc(100vh-75px)] flex-col overflow-hidden lg:h-[calc(100vh-75px)] lg:min-h-0 lg:flex-row"
         style={{
           background:
             'radial-gradient(120% 80% at 50% 0%, #0a1524 0%, #050c14 55%, #03080e 100%)',
         }}
       >
+        {/* Player cards sit side by side above the board on narrow screens, and
+            split into the two rails from lg up. */}
         <aside
-          className="gp-rail gp-human flex w-[230px] shrink-0 flex-col gap-3 overflow-y-auto p-3"
+          className="gp-rail gp-human order-1 flex shrink-0 gap-3 p-3 max-lg:overflow-x-auto lg:order-none lg:w-[230px] lg:flex-col lg:overflow-y-auto"
           style={{ ['--gp-wash-x' as string]: '20%' }}
         >
-          <PlayerCard accent="human" name={user?.username || 'You'} isTurn={turn === 'w'} />
-          <CapturedPanel accent="human" pieces={capturedByHuman} color="b" />
-          <StatsPanel />
+          <div className="min-w-[220px] flex-1 lg:min-w-0">
+            <PlayerCard accent="human" name={user?.username || 'You'} isTurn={turn === 'w'} />
+          </div>
+          <div className="hidden lg:block">
+            <CapturedPanel accent="human" pieces={capturedByHuman} color="b" />
+          </div>
+          <div className="hidden lg:block">
+            <StatsPanel />
+          </div>
 
-          <div className="mt-auto flex flex-col gap-2 pt-3">
+          <div className="flex shrink-0 gap-2 max-lg:items-center lg:mt-auto lg:flex-col lg:pt-3">
             <RailButton icon={Plus} label="New game" onClick={() => navigate('/game')} />
-            <RailButton icon={Undo2} label="Undo" disabled title="Undo is not available yet" />
+            <RailButton
+              icon={Undo2}
+              label={isUndoing ? 'Undoing…' : 'Undo'}
+              onClick={handleUndo}
+              disabled={!canUndo}
+              title={canUndo ? 'Take back your last move' : 'Nothing to take back yet'}
+            />
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="order-2 flex min-w-0 flex-1 flex-col lg:order-none">
           {/* Size container so the board can be squared against whichever axis is
               tighter; clamping one axis alone lets aspect-square lose to h-full. */}
           <div
-            className="flex min-h-0 flex-1 items-center justify-center p-4"
+            className="flex min-h-0 flex-1 items-center justify-center p-3 sm:p-4"
             style={{ containerType: 'size' }}
           >
             <div
-              className="relative"
-              style={{ width: 'min(100cqw, 100cqh, 720px)', aspectRatio: '1' }}
+              className="relative w-full max-w-[min(100cqw,720px)] lg:w-[min(100cqw,100cqh,720px)]"
+              style={{ aspectRatio: '1' }}
             >
               <div
                 aria-hidden
@@ -106,26 +146,38 @@ function GamePage() {
         </div>
 
         <aside
-          className="gp-rail gp-ai flex w-[230px] shrink-0 flex-col gap-3 overflow-y-auto p-3"
+          className="gp-rail gp-ai order-3 flex shrink-0 gap-3 p-3 max-lg:overflow-x-auto lg:order-none lg:w-[230px] lg:flex-col lg:overflow-y-auto"
           style={{ ['--gp-wash-x' as string]: '80%' }}
         >
-          <PlayerCard accent="ai" name="AI" isTurn={turn === 'b'} />
-          <CapturedPanel accent="ai" pieces={capturedByAi} color="w" />
-          <ThinkingPanel isThinking={isComputerMoveLoading} />
+          <div className="min-w-[220px] flex-1 lg:min-w-0">
+            <PlayerCard accent="ai" name="AI" isTurn={turn === 'b'} />
+          </div>
+          <div className="hidden lg:block">
+            <CapturedPanel accent="ai" pieces={capturedByAi} color="w" />
+          </div>
+          <div className="hidden lg:block">
+            <ThinkingPanel isThinking={isComputerMoveLoading} />
+          </div>
 
-          <div className="mt-auto pt-3">
-            <RailButton
-              icon={Settings}
-              label="Settings"
-              accent="ai"
-              disabled
-              title="Settings are not available yet"
+          <div className="min-w-[200px] shrink-0 lg:mt-auto lg:min-w-0 lg:pt-3">
+            <DifficultyPanel
+              value={difficulty}
+              onChange={changeDifficulty}
+              disabled={isComputerMoveLoading}
             />
           </div>
         </aside>
 
         <Sidebar />
       </div>
+
+      <GameOverDialog
+        result={gameResult}
+        open={!!gameResult && !resultDismissed}
+        onDismiss={() => setResultDismissed(true)}
+        onUndo={handleUndo}
+        canUndo={canUndo}
+      />
     </GameLayout>
   )
 }

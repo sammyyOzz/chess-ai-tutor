@@ -3,12 +3,12 @@ from fastapi import Depends, Request, APIRouter, HTTPException
 from api.api.models import ComputerMoveRequest, ComputerMoveResponse
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
-from api.agents.tools import get_best_move
+from api.services.chess import get_best_move_service
 from api.core.database import get_db
 from api.api.dependencies import get_current_user
 from api.api.rate_limit import engine_rate_limit
 from api.models.user import User
-from api.services.game import IllegalMoveError, create_game, get_game, get_active_games, save_move, undo_move, end_game, delete_game
+from api.services.game import IllegalMoveError, create_game, get_game, get_games, save_move, undo_move, end_game, delete_game
 
 
 logger = get_logger(__name__)
@@ -49,7 +49,7 @@ def list_games(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    games = get_active_games(db, current_user.id)
+    games = get_games(db, current_user.id)
     return [format_game(g) for g in games]
 
 
@@ -122,7 +122,6 @@ def computer_move(
     payload: ComputerMoveRequest,
     current_user: User = Depends(engine_rate_limit)
 ):
-    best_move = get_best_move(payload.game_state_fen)
-    return best_move
+    return get_best_move_service(payload.game_state_fen, payload.difficulty)
 
 

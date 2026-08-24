@@ -40,14 +40,32 @@ def get_legal_moves_service(fen: str) -> dict:
   }
 
 
-def get_best_move_service(fen: str) -> dict:
-  """Get the best move for the current board position using Stockfish. Returns the best move in UCI format, the evaluation of the position, and the top 3 moves with their evaluations."""
+# Stockfish at full strength beats every beginner, which is the wrong opponent
+# for a tutoring app. Each level pairs a skill setting with a search depth.
+DIFFICULTY_LEVELS = {
+  "beginner": {"skill_level": 1, "depth": 5},
+  "intermediate": {"skill_level": 8, "depth": 10},
+  "advanced": {"skill_level": 20, "depth": 15},
+}
+
+DEFAULT_DIFFICULTY = "intermediate"
+
+# Analysis and the tutor's advice always want the strongest move available,
+# regardless of what the opponent is set to.
+FULL_STRENGTH = DIFFICULTY_LEVELS["advanced"]
+
+
+def get_best_move_service(fen: str, difficulty: str | None = None) -> dict:
+  """Get the best move for the current board position using Stockfish. Returns the best move in UCI format, the evaluation of the position, and the top 3 moves with their evaluations.
+
+  `difficulty` weakens the engine for gameplay; omit it for analysis."""
+
+  settings = DIFFICULTY_LEVELS.get(difficulty or "", FULL_STRENGTH)
 
   stockfish = Stockfish(config.STOCKFISH_PATH)
 
-  depth = 15 # adjust depth as needed; higher depth means stronger moves but slower response time
-  
-  stockfish.set_depth(depth)
+  stockfish.set_skill_level(settings["skill_level"])
+  stockfish.set_depth(settings["depth"])
   stockfish.set_fen_position(fen)
   
   best_move = stockfish.get_best_move()

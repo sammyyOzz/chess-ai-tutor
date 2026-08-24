@@ -1,3 +1,5 @@
+import type { Difficulty } from '@/lib/difficulty'
+
 export type Role = 'user' | 'assistant'
 
 export interface Message {
@@ -24,6 +26,7 @@ export interface ChatResponse {
 
 export interface ComputerMoveRequest {
   game_state_fen: string;
+  difficulty?: Difficulty;
 }
 
 interface EvaluationType {
@@ -98,6 +101,12 @@ export interface SavedGameHistoryItem {
   to_square: string;
   promotion?: string;
   fen_after: string;
+}
+
+export interface GameResult {
+  outcome: 'win' | 'loss' | 'draw';
+  title: string;
+  detail: string;
 }
 
 export interface SavedGame {

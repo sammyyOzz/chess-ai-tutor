@@ -29,10 +29,14 @@ def get_game(db: Session, game_id: str, user_id: str, for_update: bool = False) 
         query = query.with_for_update()
     return query.first()
 
-def get_active_games(db: Session, user_id: str) -> list[Game]:
+def get_games(db: Session, user_id: str) -> list[Game]:
+    """Every game the user has, newest first.
+
+    Finished games stay listed so they can be reopened and reviewed — the start
+    screen already renders a status badge for them.
+    """
     return db.query(Game).filter(
-        Game.user_id == user_id,
-        Game.status == "active"
+        Game.user_id == user_id
     ).order_by(Game.updated_at.desc()).all()
 
 def _parse_move(board: chess.Board, move: dict) -> chess.Move:

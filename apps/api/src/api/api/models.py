@@ -66,6 +66,9 @@ class ErrorChunk(BaseModel):
 
 class ComputerMoveRequest(BaseModel):
   game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
+  difficulty: Literal["beginner", "intermediate", "advanced"] = Field(
+    default="intermediate", description="How strongly the engine should play."
+  )
 
 class EvaluationType(BaseModel):
   type: str
