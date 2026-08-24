@@ -1,4 +1,4 @@
-import type { Difficulty } from '@/lib/difficulty'
+import type { DIFFICULTIES } from '@/lib/difficulty'
 
 export type Role = 'user' | 'assistant'
 
@@ -126,3 +126,8 @@ export interface SavedGame {
   created_at: string;
   updated_at: string;
 }
+
+
+export type VoiceModeState = "idle" | "listening" | "thinking" | "speaking";
+
+export type Difficulty = (typeof DIFFICULTIES)[number];

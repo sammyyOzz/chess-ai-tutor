@@ -9,7 +9,7 @@ import { AudioLines, Square, X } from "lucide-react";
 import { useChess } from "@/context/chess-context";
 import { useRecorder } from "@/hooks/use-recorder";
 import { RenderMessage } from "./render-message";
-import { useVoiceMode, isVoiceModeSupported } from "./use-voice-mode";
+import { useVoiceMode, isVoiceModeSupported } from "@/hooks/use-voice-mode";
 import { VoicePanel } from "./voice-panel";
 import "./sidebar.css";
 import micIconPng from "@/assets/icons/mic-fill.png";

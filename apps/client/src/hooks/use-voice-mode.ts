@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { Message } from "@/types";
+import type { Message, VoiceModeState } from "@/types";
 import type { Recorder } from "@/hooks/use-recorder";
 import { stripMessageMarkup } from "@/utils";
 
 const THINKING_TIMEOUT_MS = 20000;
-
-export type VoiceModeState = "idle" | "listening" | "thinking" | "speaking";
 
 interface UseVoiceModeOptions {
   enabled: boolean;

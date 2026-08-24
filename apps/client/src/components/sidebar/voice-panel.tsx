@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import type { VoiceModeState } from "./use-voice-mode";
+import type { VoiceModeState } from "@/types";
 
 // Varied peaks so the waveform reads as speech rather than an even oscillation.
 const BAR_PEAKS = [0.35, 0.62, 0.9, 0.55, 1, 0.72, 0.45, 0.88, 0.6, 0.98, 0.5, 0.75, 0.4];

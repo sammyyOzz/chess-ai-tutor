@@ -10,8 +10,8 @@ import {
   DEFAULT_DIFFICULTY,
   readDifficulty,
   writeDifficulty,
-  type Difficulty,
 } from '@/lib/difficulty'
+import type { Difficulty } from '@/types'
 
 
 interface ChessContextType {

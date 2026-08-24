@@ -11,7 +11,7 @@ export const formatVerboseHistory = (verboseHistory: VerboseHistoryItem[]) => {
 
 // Assistant replies can embed board markup (see RenderMessage) — reading a raw FEN aloud is gibberish.
 export const stripMessageMarkup = (content: string) =>
-  content.replace(/<span class="fen-info">.*?<\/span>/g, " the current position ").trim()
+  content.replace(/<span class="fen-info">.*?<\/span>/g, " as shown ").trim()
 
 /** The player is always white, so outcomes are described from white's side. */
 export const describeOutcome = (game: Chess): GameResult | null => {

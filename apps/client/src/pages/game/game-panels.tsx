@@ -1,6 +1,7 @@
 import { Brain, Crosshair, MapPin, Star, TriangleAlert, User, Bot } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { DIFFICULTIES, DIFFICULTY_INFO, type Difficulty } from '@/lib/difficulty'
+import { DIFFICULTIES, DIFFICULTY_INFO } from '@/lib/difficulty'
+import type { Difficulty } from '@/types'
 import type { AnalysisSummary } from '@/hooks/use-analysis'
 import type { MoveAnalysis, MoveClassification } from '@/types'
 import './game-panels.css'
