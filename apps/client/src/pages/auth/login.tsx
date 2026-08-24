@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import AuthLayout from "@/layout/auth-layout"
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,10 @@ import { useAuth } from "@/context/auth-context"
 
 function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+
+  // Set by ProtectedRoute when it bounced an unauthenticated visitor.
+  const redirectTo = (location.state as { from?: string } | null)?.from ?? "/game"
 
   const { _setUser } = useAuth()
 
@@ -37,7 +41,7 @@ function LoginPage() {
       const authResponse = await loginUser(data)
       toast.success("Logged in successfully")
       _setUser(authResponse.user)
-      navigate("/game")
+      navigate(redirectTo, { replace: true })
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Login failed. Please try again."

@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { User } from '@/types'
 import { getMe } from '@/api'
 import { config } from '@/config'
+import { setUnauthorizedHandler } from '@/api/http'
 
 interface AuthContextType {
   user: User | null
@@ -17,23 +18,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
+  // Any 401 means the stored token is dead. Dropping the user sends the route
+  // guard to /login instead of leaving the app stuck behind a spinner.
   useEffect(() => {
-    const handleGetMe = async () => {
-      const authResponse = await getMe()
-      setUser(authResponse.user)
+    setUnauthorizedHandler(() => setUser(null))
+    return () => setUnauthorizedHandler(null)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const restoreSession = async () => {
+      if (!config.token) {
+        setIsLoading(false)
+        return
+      }
+
+      try {
+        const authResponse = await getMe()
+        if (!cancelled) setUser(authResponse.user)
+      } catch {
+        // Expired or tampered token — clear it so the next load starts clean.
+        localStorage.removeItem(config.tokenStorageKey)
+        if (!cancelled) setUser(null)
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
     }
 
-    if (config.token) {
-      try {
-        handleGetMe()
-      } catch {
-        localStorage.removeItem(config.tokenStorageKey)
-        window.location.href = '/login'
-      } finally {
-        setIsLoading(false)
-      }
-    } else {
-      setIsLoading(false)
+    restoreSession()
+
+    return () => {
+      cancelled = true
     }
   }, [])
 

@@ -1,42 +1,33 @@
-import { config } from "@/config";
+import { apiFetch } from "@/api/http";
+import type { SavedGame } from "@/types";
 
-const token = () => config.token;
-
-const headers = () => ({
-  "Content-Type": "application/json",
-  Authorization: `Bearer ${token()}`,
-});
-
-export async function createGame() {
-  const res = await fetch(`${config.apiBaseUrl}/games`, {
-    method: "POST",
-    headers: headers(),
-  });
+export async function createGame(): Promise<{ id: string }> {
+  const res = await apiFetch("/games", { method: "POST" });
+  if (!res.ok) {
+    throw new Error("Failed to create game");
+  }
   const data = await res.json();
   return { id: data.id };
 }
 
-export async function fetchGame(gameId: string) {
-  const res = await fetch(`${config.apiBaseUrl}/games/${gameId}`, {
-    headers: headers(),
-  });
-  const data = await res.json();
-  return { game: data };
+export async function fetchGame(gameId: string): Promise<{ game: SavedGame }> {
+  const res = await apiFetch(`/games/${gameId}`);
+  if (!res.ok) {
+    throw new Error("Failed to load game");
+  }
+  return { game: await res.json() };
 }
 
-export async function listGames() {
-  const res = await fetch(`${config.apiBaseUrl}/games`, {
-    headers: headers(),
-  });
-  const data = await res.json();
-  return { games: data };
+export async function listGames(): Promise<{ games: SavedGame[] }> {
+  const res = await apiFetch("/games");
+  if (!res.ok) {
+    throw new Error("Failed to load games");
+  }
+  return { games: await res.json() };
 }
 
-export async function deleteGame(gameId: string) {
-  const res = await fetch(`${config.apiBaseUrl}/games/${gameId}`, {
-    method: "DELETE",
-    headers: headers(),
-  });
+export async function deleteGame(gameId: string): Promise<void> {
+  const res = await apiFetch(`/games/${gameId}`, { method: "DELETE" });
   if (!res.ok) {
     throw new Error("Failed to delete game");
   }
@@ -51,31 +42,33 @@ export function saveMove(
     fen_after: string;
   },
 ) {
-  fetch(`${config.apiBaseUrl}/games/${gameId}/moves`, {
+  apiFetch(`/games/${gameId}/moves`, {
     method: "POST",
-    headers: headers(),
     body: JSON.stringify(move),
     keepalive: true,
+  }).catch((error) => {
+    console.error("Failed to save move:", error);
   });
-  // return res.json();
 }
 
-export async function undoMove(gameId: string) {
-  const res = await fetch(`${config.apiBaseUrl}/games/${gameId}/undo`, {
-    method: "POST",
-    headers: headers(),
-  });
+export async function undoMove(gameId: string): Promise<SavedGame> {
+  const res = await apiFetch(`/games/${gameId}/undo`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error("Failed to undo move");
+  }
   return res.json();
 }
 
 export async function endGame(
   gameId: string,
   status: "completed" | "abandoned",
-) {
-  const res = await fetch(`${config.apiBaseUrl}/games/${gameId}`, {
+): Promise<SavedGame> {
+  const res = await apiFetch(`/games/${gameId}`, {
     method: "PATCH",
-    headers: headers(),
     body: JSON.stringify({ status }),
   });
+  if (!res.ok) {
+    throw new Error("Failed to update game");
+  }
   return res.json();
 }
