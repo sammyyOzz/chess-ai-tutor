@@ -1,0 +1,248 @@
+import { Brain, Crosshair, MapPin, Star, TriangleAlert, User, Bot } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import './game-panels.css'
+
+type Accent = 'human' | 'ai'
+
+const accentClass: Record<Accent, string> = { human: 'gp-human', ai: 'gp-ai' }
+
+function PanelTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="gp-accent text-[11px] font-semibold tracking-[0.16em] uppercase">{children}</p>
+  )
+}
+
+/* Rating is unavailable, so the strength bars stay inert rather than implying
+   a level we don't have. */
+function StrengthBars() {
+  return (
+    <span className="flex items-end gap-[3px]" aria-hidden>
+      {[5, 8, 11, 14].map((h) => (
+        <span
+          key={h}
+          className="w-[3px] rounded-xs bg-current opacity-25"
+          style={{ height: h }}
+        />
+      ))}
+    </span>
+  )
+}
+
+export function PlayerCard({
+  accent,
+  name,
+  isTurn,
+}: {
+  accent: Accent
+  name: string
+  isTurn: boolean
+}) {
+  const Icon = accent === 'human' ? User : Bot
+  const alignRight = accent === 'ai'
+
+  return (
+    <div className={`${accentClass[accent]} gp-panel ${isTurn ? 'gp-panel--active' : ''} p-3`}>
+      <div className={`flex items-center gap-3 ${alignRight ? 'flex-row-reverse' : ''}`}>
+        <span className="gp-avatar flex size-11 shrink-0 items-center justify-center">
+          <Icon className="gp-accent size-5" strokeWidth={1.75} />
+        </span>
+        <div className={`min-w-0 ${alignRight ? 'text-right' : ''}`}>
+          <p className="gp-accent truncate text-xl font-bold tracking-wide">{name}</p>
+          <div
+            className={`mt-1 flex items-center gap-2 text-[#8b9bb8] ${alignRight ? 'flex-row-reverse' : ''}`}
+          >
+            <span className="text-xs">unrated</span>
+            <StrengthBars />
+          </div>
+        </div>
+      </div>
+
+      <hr className="gp-rule my-3" />
+
+      {/* Timers aren't a feature yet, so the slot shows infinity instead of a clock. */}
+      <div className="gp-well py-2 text-center" title="Timed games are not available yet">
+        <span className="gp-digits text-[2.6rem] leading-[1.15] font-light">∞</span>
+      </div>
+    </div>
+  )
+}
+
+const glyphs: Record<string, { w: string; b: string }> = {
+  p: { w: '♙', b: '♟' },
+  n: { w: '♘', b: '♞' },
+  b: { w: '♗', b: '♝' },
+  r: { w: '♖', b: '♜' },
+  q: { w: '♕', b: '♛' },
+}
+
+const order = ['p', 'n', 'b', 'r', 'q']
+
+export function CapturedPanel({
+  accent,
+  pieces,
+  color,
+}: {
+  accent: Accent
+  pieces: string[]
+  color: 'w' | 'b'
+}) {
+  const sorted = [...pieces].sort((x, y) => order.indexOf(x) - order.indexOf(y))
+
+  return (
+    <div className={`${accentClass[accent]} gp-panel p-3`}>
+      <PanelTitle>Captured</PanelTitle>
+      <hr className="gp-rule mt-2.5 mb-2" />
+      <div className="min-h-8">
+        {sorted.length === 0 ? (
+          <p className="py-1 text-xs text-[#5f6f8c]">None yet</p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
+            {sorted.map((piece, i) => (
+              <span
+                key={`${piece}-${i}`}
+                className={`gp-piece text-2xl leading-none ${
+                  color === 'w' ? 'gp-piece--light' : 'gp-piece--dark'
+                }`}
+              >
+                {glyphs[piece]?.[color]}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const stats = [
+  { icon: Crosshair, label: 'Accuracy' },
+  { icon: Star, label: 'Best move' },
+  { icon: TriangleAlert, label: 'Mistakes' },
+  { icon: MapPin, label: 'Blunders' },
+]
+
+/* Move analysis is fire-and-forget server-side and never returns to the client,
+   so every value here is a placeholder until an endpoint exposes them. */
+export function StatsPanel() {
+  return (
+    <div className="gp-human gp-panel p-3" title="Move analysis is not surfaced to the client yet">
+      <PanelTitle>Game stats</PanelTitle>
+      <hr className="gp-rule mt-2.5 mb-2.5" />
+      <ul className="flex flex-col gap-2.5">
+        {stats.map(({ icon: Icon, label }) => (
+          <li key={label} className="flex items-center gap-2 text-xs">
+            <Icon className="size-3.5 shrink-0 text-[#4d5d7a]" strokeWidth={1.75} />
+            <span className="tracking-wide text-[#8b9bb8] uppercase">{label}</span>
+            <span className="ml-auto text-[#5f6f8c]">—</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+const DOTS = 16
+
+export function ThinkingPanel({ isThinking }: { isThinking: boolean }) {
+  return (
+    <div className="gp-ai gp-panel p-3">
+      <PanelTitle>{isThinking ? 'AI thinking…' : 'AI idle'}</PanelTitle>
+      <hr className="gp-rule mt-2.5 mb-3" />
+      <div className="flex justify-center pb-1">
+        <div className="relative size-24">
+          {Array.from({ length: DOTS }, (_, i) => (
+            <span
+              key={i}
+              className={`gp-dot ${isThinking ? 'gp-dot--live' : ''}`}
+              style={{
+                transform: `rotate(${(360 / DOTS) * i}deg) translateY(-44px)`,
+                animationDelay: `${(-1.7 / DOTS) * i}s`,
+              }}
+            />
+          ))}
+          <Brain
+            className={`absolute top-1/2 left-1/2 size-9 -translate-x-1/2 -translate-y-1/2 ${
+              isThinking ? 'gp-accent' : 'text-[#3d4c68]'
+            }`}
+            strokeWidth={1.25}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function MoveList({ history }: { history: string[] }) {
+  const pairs = []
+  for (let i = 0; i < history.length; i += 2) {
+    pairs.push({ number: i / 2 + 1, white: history[i], black: history[i + 1] })
+  }
+  const lastIndex = history.length - 1
+
+  return (
+    <div className="shrink-0 px-4 pb-4">
+      <div className="gp-human gp-panel px-4 py-3">
+        <PanelTitle>Move list</PanelTitle>
+        <hr className="gp-rule mt-2.5 mb-2" />
+        <div className="overflow-x-auto">
+          {pairs.length === 0 ? (
+            <p className="py-1 text-sm text-[#5f6f8c]">No moves yet — white to play.</p>
+          ) : (
+            <ol className="flex items-center gap-4 py-1 text-sm whitespace-nowrap">
+              {pairs.map((pair, pairIndex) => (
+                <li key={pair.number} className="flex items-center gap-2">
+                  <span className="text-[#5f6f8c]">{pair.number}.</span>
+                  <Move san={pair.white} isLast={pairIndex * 2 === lastIndex} />
+                  {pair.black && <Move san={pair.black} isLast={pairIndex * 2 + 1 === lastIndex} />}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Move({ san, isLast }: { san: string; isLast: boolean }) {
+  return (
+    <span
+      className={`rounded px-1.5 py-0.5 font-medium ${
+        isLast
+          ? 'bg-[#12a5ff] text-[#03101d] shadow-[0_0_16px_-2px_rgba(18,165,255,0.75)]'
+          : 'text-[#c7d3e6]'
+      }`}
+    >
+      {san}
+    </span>
+  )
+}
+
+export function RailButton({
+  icon: Icon,
+  label,
+  accent = 'human',
+  onClick,
+  disabled,
+  title,
+}: {
+  icon: LucideIcon
+  label: string
+  accent?: Accent
+  onClick?: () => void
+  disabled?: boolean
+  title?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={`${accentClass[accent]} gp-panel gp-panel--sm gp-btn flex w-full items-center gap-2.5 px-3 py-2.5 text-xs font-semibold tracking-wide text-[#c7d3e6] uppercase transition-shadow disabled:cursor-not-allowed`}
+    >
+      <Icon className="size-4 shrink-0" strokeWidth={1.75} />
+      {label}
+    </button>
+  )
+}

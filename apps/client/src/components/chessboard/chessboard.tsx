@@ -5,10 +5,19 @@ export function Chessboard() {
   const { chessPosition, onPieceDrop, isComputerMoveLoading } = useChess()
 
   return (
-    <div style={{ width: "100%", maxWidth: "600px", position: "relative" }}>
-      <ReactChessboard position={chessPosition} onPieceDrop={onPieceDrop} />
+    <div className="relative h-full w-full">
+      <ReactChessboard
+        position={chessPosition}
+        onPieceDrop={onPieceDrop}
+        customBoardStyle={{
+          borderRadius: "10px",
+          boxShadow: "0 18px 40px rgba(0, 0, 0, 0.55)",
+        }}
+        customLightSquareStyle={{ backgroundColor: "#a8b5c7" }}
+        customDarkSquareStyle={{ backgroundColor: "#46536b" }}
+      />
       {isComputerMoveLoading && (
-        <p style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", color: "black" }}>Loading...</p>
+        <div className="pointer-events-none absolute inset-0 rounded-[10px] bg-[#0f1419]/30" />
       )}
     </div>
   );

@@ -1,0 +1,237 @@
+/* Glass panel system for the game rails, matched to assets/game-play.png.
+   Panels there are defined by a luminous border rather than a lighter fill:
+   the card interior (#010911) is essentially the page background (#010b12). */
+
+.gp-human {
+  --gp-accent: #12a5ff;
+  --gp-rgb: 18 165 255;
+}
+
+.gp-ai {
+  --gp-accent: #f9912a;
+  --gp-rgb: 249 145 42;
+}
+
+.gp-panel {
+  position: relative;
+  border-radius: 14px;
+  background:
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.055),
+      rgb(255 255 255 / 0.012) 42%,
+      rgb(255 255 255 / 0) 100%
+    ),
+    rgb(3 9 17 / 0.72);
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+/* Every edge is brightest at its midpoint and fades into the corners. An
+   ellipse whose radii are exactly half the box puts edge midpoints at the 100%
+   stop and corners out at ~141%, which reproduces that falloff on its own. */
+.gp-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgb(var(--gp-rgb) / 0.08) 0%,
+    rgb(var(--gp-rgb) / 0.72) 100%,
+    rgb(var(--gp-rgb) / 0.05) 150%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.gp-panel--active {
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 0 26px -6px rgb(var(--gp-rgb) / 0.45);
+}
+
+.gp-panel--active::before {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgb(var(--gp-rgb) / 0.1) 0%,
+    rgb(var(--gp-rgb) / 1) 100%,
+    rgb(var(--gp-rgb) / 0.12) 150%
+  );
+}
+
+/* Nested well (the timer slot) reads as recessed rather than raised. */
+.gp-well {
+  position: relative;
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.018));
+  box-shadow: inset 0 1px 6px rgb(0 0 0 / 0.55);
+}
+
+.gp-well::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgb(var(--gp-rgb) / 0.04) 0%,
+    rgb(var(--gp-rgb) / 0.4) 100%,
+    rgb(var(--gp-rgb) / 0.03) 150%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Hairline that burns out at both ends, as under CAPTURED in the reference. */
+.gp-rule {
+  height: 1px;
+  border: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--gp-rgb) / 0.62) 18%,
+    rgb(var(--gp-rgb) / 0.62) 76%,
+    transparent
+  );
+}
+
+.gp-accent {
+  color: var(--gp-accent);
+  text-shadow: 0 0 14px rgb(var(--gp-rgb) / 0.45);
+}
+
+.gp-digits {
+  color: var(--gp-accent);
+  text-shadow:
+    0 0 10px rgb(var(--gp-rgb) / 0.55),
+    0 0 30px rgb(var(--gp-rgb) / 0.3);
+}
+
+.gp-piece {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.75));
+}
+
+.gp-piece--light {
+  background-image: linear-gradient(180deg, #ffffff 0%, #c8d2e2 55%, #93a0b8 100%);
+}
+
+.gp-piece--dark {
+  background-image: linear-gradient(180deg, #9dabc7 0%, #5d6a86 50%, #36405a 100%);
+}
+
+/* Circular seat for the player glyph. On a circle every perimeter point is
+   equidistant, so the same ring recipe reads as an even hairline. */
+.gp-avatar {
+  position: relative;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(0 0 0 / 0.45));
+  box-shadow: inset 0 1px 5px rgb(0 0 0 / 0.5);
+}
+
+.gp-avatar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: rgb(var(--gp-rgb) / 0.5);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Ambient wash behind each rail, echoing the scene lighting in the reference. */
+.gp-rail {
+  position: relative;
+  isolation: isolate;
+}
+
+.gp-rail::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    80% 45% at var(--gp-wash-x, 50%) 12%,
+    rgb(var(--gp-rgb) / 0.12),
+    transparent 70%
+  );
+}
+
+.gp-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 9999px;
+  background: var(--gp-accent);
+  opacity: 0.16;
+}
+
+.gp-dot--live {
+  animation: gp-chase 1.7s linear infinite;
+}
+
+@keyframes gp-chase {
+  0%,
+  100% {
+    opacity: 0.14;
+    box-shadow: none;
+  }
+  45% {
+    opacity: 1;
+    box-shadow: 0 0 8px rgb(var(--gp-rgb) / 0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-dot--live {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.gp-panel--sm {
+  border-radius: 10px;
+}
+
+.gp-btn:not(:disabled):hover::before {
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgb(var(--gp-rgb) / 0.12) 0%,
+    rgb(var(--gp-rgb) / 0.95) 100%,
+    rgb(var(--gp-rgb) / 0.1) 150%
+  );
+}
+
+.gp-btn:not(:disabled):hover {
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.45),
+    0 0 20px -8px rgb(var(--gp-rgb) / 0.6);
+}
+
+.gp-btn:disabled {
+  opacity: 0.45;
+}
