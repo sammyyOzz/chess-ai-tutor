@@ -23,8 +23,8 @@ import {
   DIFFICULTIES,
   DIFFICULTY_INFO,
   writeDifficulty,
-  type Difficulty,
 } from '@/lib/difficulty'
+import type { Difficulty } from '@/types'
 
 function StartGame() {
   const navigate = useNavigate()

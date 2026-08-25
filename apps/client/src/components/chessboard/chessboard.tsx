@@ -27,7 +27,8 @@ type SquareStyles = Record<string, React.CSSProperties>;
 const EMPTY_STYLES: SquareStyles = {};
 
 export function Chessboard() {
-  const { chessPosition, game, onPieceDrop, canPlay, isComputerMoveLoading } = useChess();
+  const { chessPosition, displayPosition, isReviewing, game, onPieceDrop, canPlay, isComputerMoveLoading } =
+    useChess();
 
   const [selected, setSelected] = useState<Square | null>(null);
 
@@ -97,7 +98,7 @@ export function Chessboard() {
   return (
     <div className="relative h-full w-full">
       <ReactChessboard
-        position={chessPosition}
+        position={displayPosition}
         onPieceDrop={handleDrop}
         onSquareClick={handleSquareClick}
         /* No onPieceDragEnd counterpart: react-dnd fires it *after* the
@@ -118,6 +119,12 @@ export function Chessboard() {
       />
       {isComputerMoveLoading && (
         <div className="pointer-events-none absolute inset-0 rounded-[10px] bg-[#0f1419]/30" />
+      )}
+      {isReviewing && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[10px] ring-2 ring-[#e2b96f]/45 ring-inset"
+        />
       )}
     </div>
   );

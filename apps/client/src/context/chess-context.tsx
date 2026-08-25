@@ -22,6 +22,12 @@ interface ChessContextType {
   handleGameIdChange: (id: string) => void;
   onPieceDrop: (fromSquare: Square, toSquare: Square) => boolean;
   canPlay: boolean;
+  /** Position to draw: the reviewed ply, or the live game. */
+  displayPosition: string;
+  reviewPly: number | null;
+  isReviewing: boolean;
+  goToPly: (ply: number) => void;
+  returnToLive: () => void;
   makeMove: (from: string, to: string, promotion?: string) => boolean;
   resetGame: () => void;
   isComputerMoveLoading: boolean;
@@ -99,6 +105,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const [isRedoing, setIsRedoing] = useState(false)
   // Moves taken back, in play order, waiting to be replayed.
   const [redoStack, setRedoStack] = useState<UndoneMove[]>([])
+  // Ply being viewed while scrubbing the move list; null means the live game.
+  const [reviewPly, setReviewPly] = useState<number | null>(null)
   const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY)
 
   // Guards the one-off PATCH that closes the game out server-side.
@@ -119,11 +127,19 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
   const isBusy = () => loading || isComputerMoveLoading || isUndoing || isRedoing
 
+  const isReviewing = reviewPly !== null
+
+  /* Each verbose move carries the FEN it produced, so scrubbing is a lookup
+     rather than a replay. Falls back to live if the ply has since gone away. */
+  const displayPosition = isReviewing
+    ? (game.history({ verbose: true })[reviewPly]?.after ?? chessPosition)
+    : chessPosition
+
   /* The single rule for "can the player move right now". The board asks it
      before offering a selection or a drag, and onPieceDrop enforces it — which
      also closes the gap where it is black's turn but the engine effect has not
      started yet, and a black piece could still be dragged. */
-  const canPlay = !!gameId && !gameResult && turn === 'w' && !isBusy()
+  const canPlay = !!gameId && !gameResult && turn === 'w' && !isBusy() && !isReviewing
 
   useEffect(() => {
     if (!streamingContent || displayedContent.length >= streamingContent.length) {
@@ -255,6 +271,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setGameResult(null)
     endedGameRef.current = ''
     setRedoStack([])
+    setReviewPly(null)
   }
 
   /* Takes back a full turn — the AI's reply and the move that prompted it — so
@@ -286,6 +303,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       setGameResult(null)
       endedGameRef.current = ''
       setRedoStack((prev) => [...undone, ...prev])
+      setReviewPly(null)
       analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
     } catch (error) {
       console.error('Failed to undo move:', error)
@@ -319,6 +337,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       }
 
       setRedoStack((prev) => prev.slice(plies))
+      setReviewPly(null)
       setChessPosition(game.fen())
       syncGameResult()
       analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
@@ -330,6 +349,15 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       setIsRedoing(false)
     }
   }
+
+  /* Clicking the newest move is the same as being live, so it exits review
+     rather than pinning the cursor to a ply that keeps moving. */
+  const goToPly = (ply: number) => {
+    const lastPly = game.history().length - 1
+    setReviewPly(ply >= lastPly ? null : ply)
+  }
+
+  const returnToLive = () => setReviewPly(null)
 
   const changeDifficulty = (next: Difficulty) => {
     setDifficulty(next)
@@ -539,6 +567,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     handleGameIdChange(savedGame.id)
     setChessPosition(game.fen())
     setRedoStack([])
+    setReviewPly(null)
 
     // A game that was already finished should reopen showing its result, but
     // must not re-issue the PATCH that closed it.
@@ -562,6 +591,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         handleGameIdChange,
         onPieceDrop,
         canPlay,
+        displayPosition,
+        reviewPly,
+        isReviewing,
+        goToPly,
+        returnToLive,
         makeMove,
         resetGame,
         isComputerMoveLoading,

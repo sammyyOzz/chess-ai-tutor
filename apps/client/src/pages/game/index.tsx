@@ -37,6 +37,10 @@ function GamePage() {
     gameResult,
     difficulty,
     changeDifficulty,
+    reviewPly,
+    isReviewing,
+    goToPly,
+    returnToLive,
   } = useChess()
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -66,15 +70,23 @@ function GamePage() {
   }, [params?.id])
 
   // The Chess instance is mutable, so re-derive whenever the position changes.
-  const { history, uciHistory, capturedByHuman, capturedByAi } = useMemo(() => {
+  const { history, uciHistory, verbose } = useMemo(() => {
     const verbose = game.history({ verbose: true })
-    return {
-      history: game.history(),
-      uciHistory: formatVerboseHistory(verbose),
-      capturedByHuman: verbose.filter((m) => m.color === 'w' && m.captured).map((m) => m.captured!),
-      capturedByAi: verbose.filter((m) => m.color === 'b' && m.captured).map((m) => m.captured!),
-    }
+    return { history: game.history(), uciHistory: formatVerboseHistory(verbose), verbose }
   }, [chessPosition])
+
+  // Ply the board is showing: the reviewed one, or the latest move.
+  const activePly = reviewPly ?? history.length - 1
+
+  /* Captures are counted up to the ply on the board, so the panels cannot show
+     pieces taken in moves the player has scrolled back past. */
+  const { capturedByHuman, capturedByAi } = useMemo(() => {
+    const played = verbose.slice(0, activePly + 1)
+    return {
+      capturedByHuman: played.filter((m) => m.color === 'w' && m.captured).map((m) => m.captured!),
+      capturedByAi: played.filter((m) => m.color === 'b' && m.captured).map((m) => m.captured!),
+    }
+  }, [verbose, activePly])
 
   const turn = getTurnFromFen(chessPosition)
 
@@ -163,7 +175,14 @@ function GamePage() {
             </div>
           </div>
 
-          <MoveList history={history} analysis={analysis} />
+          <MoveList
+            history={history}
+            analysis={analysis}
+            activePly={activePly}
+            isReviewing={isReviewing}
+            onSelectPly={goToPly}
+            onReturnToLive={returnToLive}
+          />
         </div>
 
         <aside
