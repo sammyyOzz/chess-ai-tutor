@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+      # Dev dependencies and --reload. The image's default stage is production.
+      target: dev
     ports:
       - 8000:8000
     env_file:
@@ -28,7 +30,14 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    command: celery -A api.tasks.analysis.celery_app worker --loglevel=info
+      target: dev
+    # celery has had no --autoreload since 4.0, so the worker used to keep
+    # running whatever code it started with — you would change something under
+    # services/ or tasks/ and quietly test the old version. watchmedo restarts
+    # it on any .py change, matching the api's --reload.
+    command: >
+      watchmedo auto-restart --directory=/app/apps/api/src --pattern=*.py --recursive --
+      celery -A api.tasks.analysis.celery_app worker --loglevel=info
     env_file:
       - .env
     restart: unless-stopped
