@@ -2,7 +2,10 @@ import logging
 from logging.handlers import RotatingFileHandler
 import os
 
-LOG_DIR = "/app/logs"
+# Absolute inside the container, where compose mounts ./logs. Relative to the
+# working directory anywhere else, so importing the app does not require /app
+# to exist or be writable.
+LOG_DIR = os.environ.get("LOG_DIR", "/app/logs" if os.path.isdir("/app") else "logs")
 
 def setup_logging() -> None:
     os.makedirs(LOG_DIR, exist_ok=True)

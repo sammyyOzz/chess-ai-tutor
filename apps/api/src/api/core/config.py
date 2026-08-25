@@ -42,6 +42,8 @@ class Config(BaseSettings):
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
-    model_config = SettingsConfigDict(env_file=".env")
+    # extra="ignore" because the project's own .env also carries keys for
+    # postgres, the client and LangSmith, which are not settings of this app.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 config = Config()

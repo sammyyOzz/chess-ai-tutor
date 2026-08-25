@@ -66,9 +66,8 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
           <h2 className="mt-5 text-4xl leading-[1.15] font-bold tracking-tight text-foreground xl:text-5xl">
             Every move,{' '}
             <span className="bg-linear-to-r from-[#b3aefe] to-[#7d84fe] bg-clip-text text-transparent">
-              explained
+              explained.
             </span>
-            .
           </h2>
 
           <p className="mt-5 text-base leading-relaxed text-muted-foreground">
