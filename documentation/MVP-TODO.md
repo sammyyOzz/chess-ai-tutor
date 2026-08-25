@@ -5,7 +5,7 @@ First written 2026-08-24 after reading through `apps/api` and `apps/client`.
 
 ## Where things stand
 
-Fifteen of the eighteen original items are done. The app now does the whole
+Sixteen of the eighteen original items are done. The app now does the whole
 loop a player expects: sign up, start a game at a chosen strength, play by
 dragging or clicking, see legal moves highlighted, ask the tutor questions by
 text or voice, take moves back and replay them, scrub through the move list to
@@ -15,8 +15,8 @@ the engine thought were mistakes.
 **Nothing is blocking any more.** Migrations landed on 25 Aug (#1), so a fresh
 clone now builds its own database and the project can be deployed or handed to
 someone else. Difficulty and the redo stack moved onto the game row the same
-day, and `/health`, 53 tests and CI landed after them. Three items remain, all
-quality and operations work.
+day, and `/health`, 53 tests and CI landed after them. Moves are no longer
+saved blind. Two items remain, both operations work.
 
 How the migration setup was fixed is written up in
 [FIXING-DB-MIGRATIONS.md](FIXING-DB-MIGRATIONS.md); how to change the schema
@@ -39,21 +39,6 @@ What is left is smaller: actually *serving* from the host still needs
 are already documented in `env.example`; nobody has run it that way end to end.
 
 **To do:** run `uvicorn` on the host once, and write down whatever it needs.
-
-### 13. Moves are still saved blind
-
-`saveMove` in `api/game.ts` fires and forgets. It now catches its own failure
-and logs it, so a dead token no longer produces an unhandled rejection, but the
-player is still told nothing and the board carries on while the database falls
-behind. Reload and the moves are gone.
-
-This got easier while adding redo: `postMove` is the same request in awaited
-form, already used for replaying moves. Making saves reliable is now mostly a
-matter of using it and deciding what to do when the server rejects a move the
-local board accepted.
-
-**To do:** await the save, show a toast on failure, and reconcile when the
-server disagrees.
 
 ### 15. The client Docker image is a dev server
 
@@ -84,6 +69,7 @@ The original numbering, for anyone cross-referencing an older copy:
 | 11 | Undo was built but disabled | Takes back a full turn, and **redo** replays one — now from `games.undone_moves`, so it survives a reload |
 | 12 | Stockfish always at full strength | Beginner / intermediate / advanced, stored on the game row rather than per browser |
 | 14 | No health endpoint, no tests, no CI | `GET /health`, 53 tests, and a GitHub Action running both suites |
+| 13 | Moves were saved blind | Saves are awaited; a refusal toasts and pulls the board back in step with the server |
 | 16 | README was from a different project | Rewritten for this one |
 | 17 | Move analysis was computed but never shown | Accuracy and mistake counts, coloured dots on moves |
 | 18 | Game screen unusable below 1024px | Stacks; chat becomes a drawer |
@@ -124,6 +110,11 @@ rediscovered later.
   the cache where it diverges from the game.
 - **Voice chat garbled the move history.** `game_history` arrived as one
   unparsed JSON string.
+- **The computer-move effect had no error handling.** A failed call to the
+  engine left `isComputerMoveLoading` true forever, so the board froze on the
+  engine's turn with a spinner and no way back. Found while making saves
+  reliable, since that path can now fail in more places; it now has a
+  try/finally.
 - **Difficulty and redo were client-side because a column needed a migration.**
   Both moved to the game row once migrations worked: difficulty is set when the
   game is created and patched when it changes, and undo now parks the taken-back
@@ -138,6 +129,12 @@ rediscovered later.
   revision id were untouched, so applied databases still match the file.
 
 **Not fixed, worth knowing:**
+
+- **The tests are API-only.** `apps/api/tests` covers the server, but nothing
+  covers the client, where the trickier state lives — the redo stack, the
+  resync after a refused save, the review cursor. That needs a test runner the
+  project does not have yet (vitest and a DOM), so those paths are still
+  verified by hand in a browser.
 
 - **The Celery worker does not autoreload.** The api container runs
   `uvicorn --reload`, but `celery_worker` does not. Anything changed under
@@ -169,7 +166,7 @@ rediscovered later.
 
 ## Suggested order
 
-1. **Reliable move saving (#13)** — now the easiest way to lose real data.
-2. **Production client image (#15)** and the rest of **local dev without
-   Docker (#5)**.
+1. **Production client image (#15)** — the last thing between this and a
+   deploy.
+2. The rest of **local dev without Docker (#5)**.
 3. Then the polish in "Can wait", starting with the untrue landing-page claims.
