@@ -3,7 +3,11 @@ from unittest.mock import patch
 
 
 def test_health_reports_ok_when_both_dependencies_answer(client):
-    response = client.get("/health")
+    """Redis is stubbed so the suite needs only postgres to run. The database
+    half of this is real — `client` is wired to the test database."""
+    with patch("api.api.routes.health.redis_client") as redis:
+        redis.ping.return_value = True
+        response = client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {
