@@ -7,12 +7,17 @@ import uuid
 class IllegalMoveError(Exception):
     """Raised when a submitted move is not legal in the game's current position."""
 
-def create_game(db: Session, user_id: str) -> Game:
+STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+
+def create_game(db: Session, user_id: str, difficulty: str = "intermediate") -> Game:
     game = Game(
         user_id=user_id,
-        fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        fen=STARTING_FEN,
         move_history=[],
-        status="active"
+        undone_moves=[],
+        status="active",
+        difficulty=difficulty
     )
     db.add(game)
     db.commit()
@@ -79,6 +84,9 @@ def save_move(db: Session, game_id: str, user_id: str, move: dict) -> Game | Non
 
     game.move_history = history
     game.fen = board.fen()
+    # Playing on from a taken-back position abandons the line that was undone,
+    # the same way an editor drops its redo stack once you type.
+    game.undone_moves = []
     db.commit()
     db.refresh(game)
     return game
@@ -89,10 +97,34 @@ def undo_move(db: Session, game_id: str, user_id: str) -> Game | None:
         return None
 
     history = list(game.move_history)
-    history.pop()
+    undone = history.pop()
 
     game.move_history = history
-    game.fen = history[-1]["fen_after"] if history else "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    # Oldest first, so a redo replays them in the order they were played.
+    game.undone_moves = [undone, *list(game.undone_moves or [])]
+    game.fen = history[-1]["fen_after"] if history else STARTING_FEN
+    db.commit()
+    db.refresh(game)
+    return game
+
+
+def redo_move(db: Session, game_id: str, user_id: str) -> Game | None:
+    """Replays the oldest taken-back move, validating it against the stored
+    position like any other move."""
+    game = get_game(db, game_id, user_id, for_update=True)
+    if not game or not game.undone_moves:
+        return None
+
+    undone = list(game.undone_moves)
+    move = undone.pop(0)
+
+    board = chess.Board(game.fen)
+    parsed = _parse_move(board, move)
+    board.push(parsed)
+
+    game.move_history = [*list(game.move_history), move]
+    game.undone_moves = undone
+    game.fen = board.fen()
     db.commit()
     db.refresh(game)
     return game
@@ -105,11 +137,21 @@ def delete_game(db: Session, game_id: str, user_id: str) -> bool:
     db.commit()
     return True
 
-def end_game(db: Session, game_id: str, user_id: str, status: str) -> Game | None:
+def update_game(
+    db: Session,
+    game_id: str,
+    user_id: str,
+    status: str | None = None,
+    difficulty: str | None = None,
+) -> Game | None:
+    """Patches the fields a player can change from the game screen."""
     game = get_game(db, game_id, user_id)
     if not game:
         return None
-    game.status = status
+    if status is not None:
+        game.status = status
+    if difficulty is not None:
+        game.difficulty = difficulty
     db.commit()
     db.refresh(game)
     return game
