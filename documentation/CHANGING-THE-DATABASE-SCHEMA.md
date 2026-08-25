@@ -85,11 +85,12 @@ SQLAlchemy can resolve the string.
 
 ```bash
 docker compose exec api alembic -c ../alembic.ini revision --autogenerate -m "openings table"
-sudo chown $USER:$USER apps/api/alembic/versions/*.py
+docker compose exec api chown $(id -u):$(id -g) /app/apps/api/alembic/versions/*.py
 ```
 
 The `chown` is needed because the api service runs as `user: root`, so files it
-creates on the mounted volume are root-owned.
+creates on the mounted volume are root-owned. Running it inside the container
+avoids needing sudo on the host.
 
 Read the generated file, then:
 
@@ -176,39 +177,40 @@ below.
 
 ---
 
-## Worked example: per-game AI difficulty
+## Worked example: adding a column
 
-This is MVP-TODO item #12's leftover — difficulty currently lives in
-`localStorage`, so it is per-browser rather than per-game.
+This one is real — it is how `games.difficulty` was added on 25 Aug, in commit
+`f34f4c3`. Read that migration alongside this.
 
 **1. Edit `apps/api/src/api/models/game.py`:**
 
 ```python
-from sqlalchemy import Column, String, DateTime, ForeignKey, JSON, Integer
-...
-  difficulty = Column(Integer, nullable=False, server_default="5")
+  difficulty = Column(String, nullable=False, server_default="intermediate")
 ```
+
+`server_default` rather than `default=` because existing rows need a value —
+see "Adding a NOT NULL column" above.
 
 **2. Generate:**
 
 ```bash
 docker compose exec api alembic -c ../alembic.ini revision --autogenerate -m "game difficulty"
-sudo chown $USER:$USER apps/api/alembic/versions/*.py
+docker compose exec api chown $(id -u):$(id -g) /app/apps/api/alembic/versions/*.py
 ```
 
-**3. Check the generated file** says exactly this, and nothing else:
+**3. Check the generated file** says this, and nothing else:
 
 ```python
 def upgrade() -> None:
-    op.add_column('games', sa.Column('difficulty', sa.Integer(),
-                  nullable=False, server_default='5'))
+    op.add_column('games', sa.Column('difficulty', sa.String(),
+                  server_default='intermediate', nullable=False))
 
 def downgrade() -> None:
     op.drop_column('games', 'difficulty')
 ```
 
-If `down_revision` is not `'16e654f7042e'` (or whatever the current head is),
-something is wrong — check `alembic heads`.
+Confirm `down_revision` is the current head — check with `alembic heads` if you
+are not sure.
 
 **4. Apply and verify:**
 
@@ -216,6 +218,9 @@ something is wrong — check `alembic heads`.
 docker compose restart api
 docker compose exec postgres psql -U chess -d chess_db -c '\d games'
 ```
+
+The column should show `not null` with a default of
+`'intermediate'::character varying`.
 
 **5. Commit the model and the migration in one commit.**
 

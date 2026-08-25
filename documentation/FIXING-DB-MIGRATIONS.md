@@ -81,10 +81,10 @@ docker compose exec api alembic -c ../alembic.ini revision --autogenerate -m "us
 `/app/apps/api/src`, one level below the ini file.
 
 The api service runs as `user: root`, so the new file arrives root-owned on
-your host. Take ownership of it:
+your host. Hand it back from inside the container, which needs no sudo:
 
 ```bash
-sudo chown $USER:$USER apps/api/alembic/versions/*.py
+docker compose exec api chown $(id -u):$(id -g) /app/apps/api/alembic/versions/*.py
 ```
 
 **Verify:** `ls apps/api/alembic/versions/` shows one `*_users_and_games.py`.

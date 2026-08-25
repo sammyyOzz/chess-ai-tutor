@@ -14,8 +14,8 @@ the engine thought were mistakes.
 
 **Nothing is blocking any more.** Migrations landed on 25 Aug (#1), so a fresh
 clone now builds its own database and the project can be deployed or handed to
-someone else. The four remaining items are quality and operations work, plus
-two follow-ups that migrations have just unblocked.
+someone else. Difficulty and the redo stack moved onto the game row the same
+day. The four remaining items are all quality and operations work.
 
 How the migration setup was fixed is written up in
 [FIXING-DB-MIGRATIONS.md](FIXING-DB-MIGRATIONS.md); how to change the schema
@@ -25,20 +25,6 @@ from here is in
 ---
 
 ## Still open
-
-### Unblocked by migrations: difficulty and redo on the game row
-
-Two things were built around the missing schema and can now be done properly.
-
-- **AI difficulty is stored per browser.** It lives in `localStorage` because
-  putting it on the game row needed a column. Move it to `games.difficulty` so
-  a game keeps its strength across devices and reloads.
-- **Redo is lost on reload** for the same reason — the redo stack is client-side
-  only.
-
-Both are ordinary column additions now. See
-[CHANGING-THE-DATABASE-SCHEMA.md](CHANGING-THE-DATABASE-SCHEMA.md), which walks
-through the difficulty column as its worked example.
 
 ### 5. The API only runs inside Docker
 
@@ -107,8 +93,8 @@ The original numbering, for anyone cross-referencing an older copy:
 | 8 | Login returned your own password hash | Explicit `UserResponse` |
 | 9 | CORS hardcoded to localhost | Reads `CORS_ORIGINS` |
 | 10 | Games never ended | Result dialog, game marked completed, finished games still listed |
-| 11 | Undo was built but disabled | Takes back a full turn, and **redo** replays one |
-| 12 | Stockfish always at full strength | Beginner / intermediate / advanced |
+| 11 | Undo was built but disabled | Takes back a full turn, and **redo** replays one — now from `games.undone_moves`, so it survives a reload |
+| 12 | Stockfish always at full strength | Beginner / intermediate / advanced, stored on the game row rather than per browser |
 | 16 | README was from a different project | Rewritten for this one |
 | 17 | Move analysis was computed but never shown | Accuracy and mistake counts, coloured dots on moves |
 | 18 | Game screen unusable below 1024px | Stacks; chat becomes a drawer |
@@ -149,6 +135,12 @@ rediscovered later.
   the cache where it diverges from the game.
 - **Voice chat garbled the move history.** `game_history` arrived as one
   unparsed JSON string.
+- **Difficulty and redo were client-side because a column needed a migration.**
+  Both moved to the game row once migrations worked: difficulty is set when the
+  game is created and patched when it changes, and undo now parks the taken-back
+  move in `games.undone_moves` for `POST /games/{id}/redo` to replay. Verified
+  in the browser with `localStorage` emptied, which is the case that was
+  silently broken — the panel showed a level the engine was not playing at.
 - **The initial migration could not be re-run.** `downgrade()` dropped the
   `users` table but not the `userrole` enum type it created, so
   `downgrade base` then `upgrade head` failed the second time with
@@ -192,5 +184,4 @@ rediscovered later.
    next change breaking something quietly.
 2. **Production client image (#15)** and **local dev without Docker (#5)**.
 3. **Reliable move saving (#13).**
-4. **Difficulty and redo on the game row** — small now that migrations work.
-5. Then the polish in "Can wait", starting with the untrue landing-page claims.
+4. Then the polish in "Can wait", starting with the untrue landing-page claims.
