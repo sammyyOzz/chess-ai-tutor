@@ -75,6 +75,10 @@ services:
 
   postgres:
     image: postgres:16-alpine
+    # Published so tests and psql can reach it from the host, the same way
+    # redis already is.
+    ports:
+      - 5432:5432
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
