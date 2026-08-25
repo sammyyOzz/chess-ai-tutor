@@ -11,9 +11,16 @@ services:
     user: root
     volumes:
       - ./apps/api/src:/app/apps/api/src
+      - ./apps/api/alembic:/app/apps/api/alembic
       - ./logs:/app/logs
+    command: >
+      sh -c "alembic -c ../alembic.ini upgrade head &&
+            uvicorn api.app:app --host 0.0.0.0 --port 8000 --reload"
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      postgres:
+        condition: service_healthy
     networks:
       - chess_network
 
@@ -76,6 +83,11 @@ services:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - chess_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 networks:
   chess_network:
