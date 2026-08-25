@@ -43,9 +43,9 @@ export interface MovePayload {
   fen_after: string;
 }
 
-/** Awaited form, used by saveMove below. The server validates every move
- *  against the position it already holds, so they must land in order. */
-async function postMove(gameId: string, move: MovePayload): Promise<SavedGame> {
+/** The server validates every move against the position it already holds, so
+ *  they must land in order — callers await this rather than firing it off. */
+export async function postMove(gameId: string, move: MovePayload): Promise<SavedGame> {
   const res = await apiFetch(`/games/${gameId}/moves`, {
     method: "POST",
     body: JSON.stringify(move),
@@ -59,11 +59,6 @@ async function postMove(gameId: string, move: MovePayload): Promise<SavedGame> {
   return res.json();
 }
 
-export function saveMove(gameId: string, move: MovePayload) {
-  postMove(gameId, move).catch((error) => {
-    console.error("Failed to save move:", error);
-  });
-}
 
 export async function undoMove(gameId: string): Promise<SavedGame> {
   const res = await apiFetch(`/games/${gameId}/undo`, { method: "POST" });

@@ -9,11 +9,14 @@ import { describeOutcome, formatVerboseHistory, getTurnFromFen } from '../utils'
 import {
   computerMove,
   endGame,
+  fetchGame,
+  postMove,
   redoMove as redoMoveRequest,
-  saveMove,
   setGameDifficulty,
   undoMove as undoMoveRequest,
 } from '@/api/game'
+import type { MovePayload } from '@/api/game'
+import { UnauthorizedError } from '@/api/http'
 import { DEFAULT_DIFFICULTY } from '@/lib/difficulty'
 import type { Difficulty } from '@/types'
 
@@ -80,6 +83,10 @@ const INITIAL_MESSAGE: Message = {
     "Hello! I'm your chess tutor. Ask me anything — openings, tactics, endgames, or strategy. How can I help you improve your game today?",
 }
 
+/* Two attempts, then stop: a resync puts the board back on the engine's turn,
+   so an unsaveable AI move would otherwise retry forever. */
+const MAX_ENGINE_SAVE_FAILURES = 2
+
 const STREAMING_CONFIG = {
   baseDelay: 15,
   randomVariance: 10,
@@ -115,6 +122,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
   // Guards the one-off PATCH that closes the game out server-side.
   const endedGameRef = useRef("")
+
+  /* A failed save resyncs the board, which puts it back on the engine's turn
+     and asks for a reply again. That is the right retry, but it must not spin
+     forever if the server keeps refusing the move. */
+  const engineSaveFailuresRef = useRef(0)
 
   const finalResponseRef = useRef<ChatResponse | null>(null)
   const transcriptionRef = useRef<string>('')
@@ -188,29 +200,41 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      setIsComputerMoveLoading(true);
-
-      const res = await computerMove({
-        game_state_fen: chessPosition,
-        difficulty,
-      });
-
-      const fromSquare = `${res.best_move[0]}${res.best_move[1]}`;
-      const toSquare = `${res.best_move[2]}${res.best_move[3]}`;
-
-      const isMoveSuccess = makeMove(fromSquare, toSquare);
-
-      if (isMoveSuccess) {
-        saveMove(gameId, {
-          from_square: fromSquare,
-          to_square: toSquare,
-          promotion: res.best_move.length === 5 ? res.best_move[4] : undefined, // TODO: handle promotion properly
-          fen_after: game.fen(),
-        })
-        analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
+      if (engineSaveFailuresRef.current >= MAX_ENGINE_SAVE_FAILURES) {
+        toast.error("The AI's move could not be saved. Reload to continue.")
+        return
       }
 
-      setIsComputerMoveLoading(false);
+      setIsComputerMoveLoading(true);
+
+      try {
+        const res = await computerMove({
+          game_state_fen: chessPosition,
+          difficulty,
+        });
+
+        const fromSquare = `${res.best_move[0]}${res.best_move[1]}`;
+        const toSquare = `${res.best_move[2]}${res.best_move[3]}`;
+
+        const isMoveSuccess = makeMove(fromSquare, toSquare);
+
+        if (isMoveSuccess) {
+          const saved = await persistAndAnalyze({
+            from_square: fromSquare,
+            to_square: toSquare,
+            promotion: res.best_move.length === 5 ? res.best_move[4] : undefined, // TODO: handle promotion properly
+            fen_after: game.fen(),
+          })
+          engineSaveFailuresRef.current = saved ? 0 : engineSaveFailuresRef.current + 1
+        }
+      } catch (error) {
+        // Without this the spinner would never clear and the board would sit
+        // frozen on the engine's turn.
+        console.error('Failed to get the AI move:', error)
+        toast.error('The AI could not reply. Try taking the move back.')
+      } finally {
+        setIsComputerMoveLoading(false);
+      }
     }
 
     makeComputerMove()
@@ -232,6 +256,48 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
     return result
   }, [game, gameId])
+
+  /* Pulls the board back to whatever the server actually holds. Used when a
+     save is refused: the server validates against its own position, so a
+     rejection means the two have diverged and the local one is the wrong copy. */
+  const resyncFromServer = async () => {
+    try {
+      const { game: saved } = await fetchGame(gameId)
+      restoreGame(saved)
+    } catch (error) {
+      if (error instanceof UnauthorizedError) return
+      console.error('Failed to resync with the server:', error)
+      toast.error('Lost contact with the server. Reload to continue.')
+    }
+  }
+
+  /* The board applies a move straight away so play stays responsive, then this
+     confirms it landed. Moves used to be fired off and forgotten, so a refused
+     one left the player on a position the database had never heard of. */
+  const persistMove = async (move: MovePayload): Promise<boolean> => {
+    try {
+      await postMove(gameId, move)
+      return true
+    } catch (error) {
+      // A 401 already cleared the session and is redirecting to the login page.
+      if (error instanceof UnauthorizedError) return false
+
+      console.error('Failed to save move:', error)
+      toast.error('That move could not be saved — putting the board back in step with the server.')
+      await resyncFromServer()
+      return false
+    }
+  }
+
+  /* Analysis describes the saved game, so it is only worth asking for once the
+     move is actually in it. */
+  const persistAndAnalyze = async (move: MovePayload): Promise<boolean> => {
+    const saved = await persistMove(move)
+    if (saved) {
+      analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
+    }
+    return saved
+  }
 
   const makeMove = (from: string, to: string, promotion = 'q'): boolean => {
     try {
@@ -255,13 +321,14 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     try {
       const isMoveSuccess = makeMove(fromSquare, toSquare)
       if (isMoveSuccess) {
-        saveMove(gameId, {
+        // react-chessboard needs the answer synchronously, so the save is left
+        // running; persistMove reports its own failure.
+        void persistAndAnalyze({
           from_square: fromSquare,
           to_square: toSquare,
           // promotion: res.best_move.length === 5 ? res.best_move[4] : undefined, // TODO: handle promotion properly
           fen_after: game.fen(),
         })
-        analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
       }
       return isMoveSuccess
     } catch {
@@ -274,6 +341,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     setChessPosition(game.fen())
     setGameResult(null)
     endedGameRef.current = ''
+    engineSaveFailuresRef.current = 0
     setRedoStack([])
     setReviewPly(null)
   }
@@ -381,12 +449,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
       const isMoveSuccess = makeMove(fromSquare, toSquare)
 
       if (isMoveSuccess) {
-        saveMove(gameId, {
+        void persistAndAnalyze({
           from_square: fromSquare,
           to_square: toSquare,
           fen_after: game.fen(),
         })
-        analyzeMove(gameId, formatVerboseHistory(game.history({ verbose: true })))
       }
 
       if (!isMoveSuccess) {
@@ -556,6 +623,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   }
 
   const handleGameIdChange = (id: string) => {
+    // Only a different game starts the engine's failure count over. A resync
+    // restores the same game, and must not clear the count that triggered it.
+    if (id !== gameId) {
+      engineSaveFailuresRef.current = 0
+    }
     setGameId(id)
   }
 
