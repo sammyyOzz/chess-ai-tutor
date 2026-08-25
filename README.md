@@ -132,7 +132,7 @@ This is pre-1.0 and a few things are deliberately unfinished:
 - Games have no clock, you always play white, and pawns always promote to a
   queen.
 
-`MVP-TODO.md` tracks the full list.
+[`documentation/MVP-TODO.md`](documentation/MVP-TODO.md) tracks the full list.
 
 ## License
 
