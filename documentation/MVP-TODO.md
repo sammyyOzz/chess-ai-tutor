@@ -1,53 +1,28 @@
-# What's left before this can be an MVP
+# MVP checklist — cleared
 
-First written 2026-08-24 after reading through `apps/api` and `apps/client`.
-**Last updated 2026-08-25.**
+First written 2026-08-24 after reading through `apps/api` and `apps/client`,
+when eighteen things stood between this and an MVP. **Last updated 2026-08-25**,
+when the last of them was finished.
 
 ## Where things stand
 
-Sixteen of the eighteen original items are done. The app now does the whole
-loop a player expects: sign up, start a game at a chosen strength, play by
+All eighteen original items are done. The app does the whole loop a player
+expects: sign up, start a game at a chosen strength, play by
 dragging or clicking, see legal moves highlighted, ask the tutor questions by
 text or voice, take moves back and replay them, scrub through the move list to
 review any position, see the game end properly, and see which of your moves
 the engine thought were mistakes.
 
-**Nothing is blocking any more.** Migrations landed on 25 Aug (#1), so a fresh
-clone now builds its own database and the project can be deployed or handed to
-someone else. Difficulty and the redo stack moved onto the game row the same
-day, and `/health`, 53 tests and CI landed after them. Moves are no longer
-saved blind. Two items remain, both operations work.
+**The original list is finished.** Migrations landed on 25 Aug (#1), so a
+fresh clone builds its own database; difficulty and the redo stack moved onto
+the game row; `/health`, 53 tests and CI followed; moves are no longer saved
+blind; and both images now have a real production stage. What is left is the
+polish in "Can wait" below — nothing on that list stops this being deployed.
 
 How the migration setup was fixed is written up in
 [FIXING-DB-MIGRATIONS.md](FIXING-DB-MIGRATIONS.md); how to change the schema
 from here is in
 [CHANGING-THE-DATABASE-SCHEMA.md](CHANGING-THE-DATABASE-SCHEMA.md).
-
----
-
-## Still open
-
-### 5. The API only runs inside Docker — mostly fixed
-
-Both fixes this item asked for landed on 25 Aug, because the tests in #14 could
-not run without them: `LOG_DIR` now falls back to a relative path when `/app`
-does not exist, and the settings ignore the `.env` keys that belong to postgres,
-the client and LangSmith. The app imports and the test suite runs on the host.
-
-What is left is smaller: actually *serving* from the host still needs
-`STOCKFISH_PATH` pointing at a local binary, and `REDIS_HOST=localhost`. Both
-are already documented in `env.example`; nobody has run it that way end to end.
-
-**To do:** run `uvicorn` on the host once, and write down whatever it needs.
-
-### 15. The client Docker image is a dev server
-
-`apps/client/Dockerfile` still ends `CMD ["yarn", "dev"]` — Vite's development
-server, unminified and not meant to face the internet. The production build
-works now, so this is unblocked.
-
-**To do:** multi-stage build — `yarn build`, then serve `dist/` with nginx or
-Caddy.
 
 ---
 
@@ -61,6 +36,7 @@ The original numbering, for anyone cross-referencing an older copy:
 | 2 | Production build failed on a bad compiler option | Builds clean |
 | 3 | No route guard — logged-out users hit a forever spinner | `ProtectedRoute` / `PublicOnlyRoute`, login returns you where you were headed |
 | 4 | Expired tokens froze the app | One `apiFetch` turns any 401 into a clean logout; sessions last a week |
+| 5 | The API only ran inside Docker | `make api` runs it on the host; the OpenAI clients take their key from the settings instead of the ambient environment |
 | 6 | `env.example` listed 3 of ~14 variables | All documented, plus `apps/client/.env.example` |
 | 7 | AI endpoints needed no login | Auth, per-user Redis rate limits, and game-ownership checks |
 | 8 | Login returned your own password hash | Explicit `UserResponse` |
@@ -72,6 +48,7 @@ The original numbering, for anyone cross-referencing an older copy:
 | 13 | Moves were saved blind | Saves are awaited; a refusal toasts and pulls the board back in step with the server |
 | 16 | README was from a different project | Rewritten for this one |
 | 17 | Move analysis was computed but never shown | Accuracy and mistake counts, coloured dots on moves |
+| 15 | The client image was a dev server | Multi-stage: compose targets `dev`, the default stage serves the build from nginx. 1.17GB to 49.7MB |
 | 18 | Game screen unusable below 1024px | Stacks; chat becomes a drawer |
 
 Added after that list was written, on request:
@@ -110,6 +87,16 @@ rediscovered later.
   the cache where it diverges from the game.
 - **Voice chat garbled the move history.** `game_history` arrived as one
   unparsed JSON string.
+- **The Celery worker did not autoreload.** celery dropped `--autoreload` in
+  4.0, so the worker kept running whatever code it started with while the api
+  reloaded around it — you would edit something under `services/` and quietly
+  test the old version. `watchmedo` now restarts it on any `.py` change. It is
+  dev-only tooling, so the api image gained a dev/production split rather than
+  carrying it into the runtime dependencies.
+- **Both OpenAI clients read the key from the ambient environment.**
+  `OpenAI()` with no arguments reads `os.environ` directly, which compose
+  happened to satisfy and a host process did not, so importing the app outside
+  Docker died in `agents.py`. They take it from the settings now.
 - **The computer-move effect had no error handling.** A failed call to the
   engine left `isComputerMoveLoading` true forever, so the board froze on the
   engine's turn with a spinner and no way back. Found while making saves
@@ -136,10 +123,6 @@ rediscovered later.
   project does not have yet (vitest and a DOM), so those paths are still
   verified by hand in a browser.
 
-- **The Celery worker does not autoreload.** The api container runs
-  `uvicorn --reload`, but `celery_worker` does not. Anything changed under
-  `services/` or `tasks/` needs `docker compose restart celery_worker`, or you
-  will be testing old code and not realise it.
 - **Screenshotting this app over CDP is flaky.** Unrelated to the app itself,
   but it cost real time here — the page stays responsive while
   `Page.captureScreenshot` times out. Check the DOM before concluding the tab
@@ -166,7 +149,13 @@ rediscovered later.
 
 ## Suggested order
 
-1. **Production client image (#15)** — the last thing between this and a
-   deploy.
-2. The rest of **local dev without Docker (#5)**.
-3. Then the polish in "Can wait", starting with the untrue landing-page claims.
+Nothing here blocks a deploy. In rough order of how much they would embarrass
+you:
+
+1. **The untrue landing-page claims** — "50,000+ players" is the sort of thing
+   someone screenshots.
+2. **Client tests.** The trickiest state in the app is now in the browser and
+   none of it is covered.
+3. **Root-owned logs**, which is also what forces `make api` to use its own
+   log directory.
+4. The rest of "Can wait".
