@@ -210,3 +210,6 @@ __marimo__/
 
 # client
 apps/client/node_modules/
+
+# Logs from running the API on the host (make api)
+.logs/

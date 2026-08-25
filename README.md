@@ -78,26 +78,53 @@ make run
 
 `make stop` shuts it down. `make drop-db` also deletes the database volume.
 
-### One-time database setup
-
-**There are no migration files in the repo yet**, so a fresh database has no
-`users` or `games` tables and registering will fail until you create them.
-Generate the first migration once, from a machine with the stack running:
+Compose runs the development images: Vite's dev server and the API with
+`--reload`. Both Dockerfiles also have a production stage — the client's serves
+the built assets from nginx, and the API's ships runtime dependencies only:
 
 ```bash
-docker compose exec api alembic -c /app/apps/api/alembic.ini revision \
-  --autogenerate -m "users and games"
-docker compose exec api alembic -c /app/apps/api/alembic.ini upgrade head
+docker build -f apps/api/Dockerfile --target production -t chess-api .
+docker build apps/client --target production \
+  --build-arg VITE_API_URL=https://your-api/api/v1 -t chess-client .
 ```
 
-Commit the generated file in `apps/api/alembic/versions/` so nobody else has to
-do this. After that, `alembic upgrade head` is all a new environment needs.
+`VITE_API_URL` is a build argument for the client because Vite inlines it into
+the bundle; it cannot be supplied at run time.
 
-> If you are working on a database that predates this and alembic reports
-> `Can't locate revision identified by ...`, its `alembic_version` row points at
-> a migration that was never committed. Clear that row
-> (`DELETE FROM alembic_version;`) before generating, then check the result
-> against a fresh database before trusting it.
+### The database
+
+Migrations are committed, and the api container runs `alembic upgrade head`
+before it starts serving. A fresh clone needs nothing: `make run` builds the
+schema on the first boot.
+
+To change the schema, see
+[documentation/CHANGING-THE-DATABASE-SCHEMA.md](documentation/CHANGING-THE-DATABASE-SCHEMA.md).
+
+### Running the API outside Docker
+
+```bash
+docker compose up -d postgres redis   # the API still needs these
+docker compose stop api               # free the port
+make api
+```
+
+`make api` overrides the three settings in `.env` that only make sense inside
+the container — the `postgres` and `redis` hostnames, and the log directory,
+which the container writes to as root. It reloads on code changes, and
+`API_PORT=8001 make api` moves it off 8000.
+
+You also need Stockfish installed locally, with `STOCKFISH_PATH` pointing at
+it: `/usr/games/stockfish` on Debian/Ubuntu (`apt install stockfish`),
+`/opt/homebrew/bin/stockfish` on a Mac with Homebrew.
+
+### Running the tests
+
+```bash
+docker compose up -d postgres         # the suite needs a real postgres
+make test
+```
+
+They run against a separate `chess_test` database, never your development one.
 
 ### Running the frontend outside Docker
 

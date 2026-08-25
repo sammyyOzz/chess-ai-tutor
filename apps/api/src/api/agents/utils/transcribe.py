@@ -1,6 +1,7 @@
 from openai import OpenAI
+from api.core.config import config
 
-client = OpenAI()
+client = OpenAI(api_key=config.OPENAI_API_KEY)
 
 
 def transcribe_audio(audio_bytes: bytes, filename: str = "audio.webm") -> str:

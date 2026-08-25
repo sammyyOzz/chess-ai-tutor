@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from api.api.models import ToolCall
 from typing import List
 from api.agents.utils.utils import format_ai_message
+from api.core.config import config
 
 import instructor
 
@@ -34,7 +35,9 @@ class OrchestratorAgentResponse(BaseModel):
   main_answer: str
 
 
-wrapper = wrap_openai(OpenAI())
+# The key comes from the settings rather than the ambient environment: outside
+# the container nothing exports it, and OpenAI() reads os.environ directly.
+wrapper = wrap_openai(OpenAI(api_key=config.OPENAI_API_KEY))
 client = instructor.from_openai(wrapper)
 
 
