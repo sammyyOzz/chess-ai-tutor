@@ -1,16 +1,20 @@
 import { createContext, useContext, useRef, useState, ReactNode, useEffect, useCallback } from 'react'
 import { Chess } from 'chess.js'
+import { toast } from 'sonner'
 import type { Square } from 'react-chessboard/dist/chessboard/types'
 import type { ChatResponse, GameResult, Message, SavedGame } from '../types'
 import { sendChatStream, sendAudioChatStream } from '@/api/chat'
 import { analyzeMove } from '@/api/analysis'
 import { describeOutcome, formatVerboseHistory, getTurnFromFen } from '../utils'
-import { computerMove, endGame, postMove, saveMove, undoMove as undoMoveRequest } from '@/api/game'
 import {
-  DEFAULT_DIFFICULTY,
-  readDifficulty,
-  writeDifficulty,
-} from '@/lib/difficulty'
+  computerMove,
+  endGame,
+  redoMove as redoMoveRequest,
+  saveMove,
+  setGameDifficulty,
+  undoMove as undoMoveRequest,
+} from '@/api/game'
+import { DEFAULT_DIFFICULTY } from '@/lib/difficulty'
 import type { Difficulty } from '@/types'
 
 
@@ -327,13 +331,10 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
     try {
       for (const move of replaying) {
+        // The server holds the stack and replays from it, so it goes first —
+        // if it rejects, the local board has not moved either.
+        await redoMoveRequest(gameId)
         game.move({ from: move.from, to: move.to, promotion: move.promotion ?? 'q' })
-        await postMove(gameId, {
-          from_square: move.from,
-          to_square: move.to,
-          promotion: move.promotion,
-          fen_after: game.fen(),
-        })
       }
 
       setRedoStack((prev) => prev.slice(plies))
@@ -360,8 +361,15 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const returnToLive = () => setReviewPly(null)
 
   const changeDifficulty = (next: Difficulty) => {
+    const previous = difficulty
     setDifficulty(next)
-    writeDifficulty(gameId, next)
+    setGameDifficulty(gameId, next).catch((error) => {
+      // Put the control back where the server still has it, rather than
+      // leaving the panel claiming a level the engine will not play at.
+      console.error('Failed to save difficulty:', error)
+      setDifficulty(previous)
+      toast.error('Could not change difficulty')
+    })
   }
 
   const handleResponse = (response: ChatResponse, updatedMessages: Message[]) => {
@@ -549,7 +557,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
   const handleGameIdChange = (id: string) => {
     setGameId(id)
-    setDifficulty(readDifficulty(id))
   }
 
   const restoreGame = (savedGame: SavedGame) => {
@@ -566,7 +573,15 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
     handleGameIdChange(savedGame.id)
     setChessPosition(game.fen())
-    setRedoStack([])
+    setDifficulty(savedGame.difficulty ?? DEFAULT_DIFFICULTY)
+    // The redo stack lives on the row now, so a take-back survives a reload.
+    setRedoStack(
+      (savedGame.undone_moves ?? []).map((move) => ({
+        from: move.from_square,
+        to: move.to_square,
+        promotion: move.promotion ?? undefined,
+      }))
+    )
     setReviewPly(null)
 
     // A game that was already finished should reopen showing its result, but

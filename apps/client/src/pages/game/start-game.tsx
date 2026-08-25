@@ -22,7 +22,6 @@ import {
   DEFAULT_DIFFICULTY,
   DIFFICULTIES,
   DIFFICULTY_INFO,
-  writeDifficulty,
 } from '@/lib/difficulty'
 import type { Difficulty } from '@/types'
 
@@ -58,10 +57,8 @@ function StartGame() {
   const handleNewGame = async () => {
     setIsCreating(true)
     try {
-      const response = await createGame()
+      const response = await createGame(difficulty)
       if (response.id) {
-        // Store before navigating so the game page reads the chosen level.
-        writeDifficulty(response.id, difficulty)
         handleGameIdChange(response.id)
         navigate(`/game/${response.id}`)
       } else {

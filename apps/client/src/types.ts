@@ -122,7 +122,10 @@ export interface SavedGame {
   id: string;
   fen: string;
   move_history: SavedGameHistoryItem[];
+  /** Moves taken back, oldest first, waiting to be replayed. */
+  undone_moves: SavedGameHistoryItem[];
   status: string;
+  difficulty: Difficulty;
   created_at: string;
   updated_at: string;
 }

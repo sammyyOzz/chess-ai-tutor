@@ -1,8 +1,11 @@
 import { apiFetch, errorMessage } from "@/api/http";
-import type { ComputerMoveRequest, ComputerMoveResponse, SavedGame } from "@/types";
+import type { ComputerMoveRequest, ComputerMoveResponse, Difficulty, SavedGame } from "@/types";
 
-export async function createGame(): Promise<{ id: string }> {
-  const res = await apiFetch("/games", { method: "POST" });
+export async function createGame(difficulty: Difficulty): Promise<{ id: string }> {
+  const res = await apiFetch("/games", {
+    method: "POST",
+    body: JSON.stringify({ difficulty }),
+  });
   if (!res.ok) {
     throw new Error("Failed to create game");
   }
@@ -40,9 +43,9 @@ export interface MovePayload {
   fen_after: string;
 }
 
-/** Awaited form. Replaying a line needs the moves to land in order, since the
- *  server validates each one against the position it already holds. */
-export async function postMove(gameId: string, move: MovePayload): Promise<SavedGame> {
+/** Awaited form, used by saveMove below. The server validates every move
+ *  against the position it already holds, so they must land in order. */
+async function postMove(gameId: string, move: MovePayload): Promise<SavedGame> {
   const res = await apiFetch(`/games/${gameId}/moves`, {
     method: "POST",
     body: JSON.stringify(move),
@@ -70,6 +73,14 @@ export async function undoMove(gameId: string): Promise<SavedGame> {
   return res.json();
 }
 
+export async function redoMove(gameId: string): Promise<SavedGame> {
+  const res = await apiFetch(`/games/${gameId}/redo`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error("Failed to redo move");
+  }
+  return res.json();
+}
+
 export async function endGame(
   gameId: string,
   status: "completed" | "abandoned",
@@ -80,6 +91,20 @@ export async function endGame(
   });
   if (!res.ok) {
     throw new Error("Failed to update game");
+  }
+  return res.json();
+}
+
+export async function setGameDifficulty(
+  gameId: string,
+  difficulty: Difficulty,
+): Promise<SavedGame> {
+  const res = await apiFetch(`/games/${gameId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ difficulty }),
+  });
+  if (!res.ok) {
+    throw new Error("Failed to update difficulty");
   }
   return res.json();
 }
