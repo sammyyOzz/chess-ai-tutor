@@ -5,7 +5,7 @@ First written 2026-08-24 after reading through `apps/api` and `apps/client`.
 
 ## Where things stand
 
-Fourteen of the eighteen original items are done. The app now does the whole
+Fifteen of the eighteen original items are done. The app now does the whole
 loop a player expects: sign up, start a game at a chosen strength, play by
 dragging or clicking, see legal moves highlighted, ask the tutor questions by
 text or voice, take moves back and replay them, scrub through the move list to
@@ -15,7 +15,8 @@ the engine thought were mistakes.
 **Nothing is blocking any more.** Migrations landed on 25 Aug (#1), so a fresh
 clone now builds its own database and the project can be deployed or handed to
 someone else. Difficulty and the redo stack moved onto the game row the same
-day. The four remaining items are all quality and operations work.
+day, and `/health`, 53 tests and CI landed after them. Three items remain, all
+quality and operations work.
 
 How the migration setup was fixed is written up in
 [FIXING-DB-MIGRATIONS.md](FIXING-DB-MIGRATIONS.md); how to change the schema
@@ -26,17 +27,18 @@ from here is in
 
 ## Still open
 
-### 5. The API only runs inside Docker
+### 5. The API only runs inside Docker — mostly fixed
 
-- `core/logging.py:5` still hardcodes `LOG_DIR = "/app/logs"`. Outside the
-  container, importing the app raises `PermissionError: /app`.
-- `core/config.py:45` still reads `.env` with pydantic's default "reject
-  unknown keys", so the extra keys in your own `.env` (`POSTGRES_USER`,
-  `LANGSMITH_*`, `VITE_API_URL`) make it refuse to start with 8 validation
-  errors.
+Both fixes this item asked for landed on 25 Aug, because the tests in #14 could
+not run without them: `LOG_DIR` now falls back to a relative path when `/app`
+does not exist, and the settings ignore the `.env` keys that belong to postgres,
+the client and LangSmith. The app imports and the test suite runs on the host.
 
-**To do:** make the log directory configurable with a relative default, and add
-`extra="ignore"` to `SettingsConfigDict`.
+What is left is smaller: actually *serving* from the host still needs
+`STOCKFISH_PATH` pointing at a local binary, and `REDIS_HOST=localhost`. Both
+are already documented in `env.example`; nobody has run it that way end to end.
+
+**To do:** run `uvicorn` on the host once, and write down whatever it needs.
 
 ### 13. Moves are still saved blind
 
@@ -52,20 +54,6 @@ local board accepted.
 
 **To do:** await the save, show a toast on failure, and reconcile when the
 server disagrees.
-
-### 14. No health endpoint, no tests, no CI
-
-Still nothing. No `/health` route, no test files anywhere, no `.github/`.
-
-Everything in this document was checked by hand against a running stack. That
-does not scale, and none of it will catch a regression next month.
-
-**To do (minimum):**
-- `GET /health` that pings Postgres and Redis.
-- Tests for the parts most likely to break quietly: move validation in
-  `services/game.py`, the auth flow, the blunder thresholds in
-  `services/analysis.py`, and the analysis cache pruning added for take-backs.
-- A GitHub Action running the client build and the Python tests.
 
 ### 15. The client Docker image is a dev server
 
@@ -95,6 +83,7 @@ The original numbering, for anyone cross-referencing an older copy:
 | 10 | Games never ended | Result dialog, game marked completed, finished games still listed |
 | 11 | Undo was built but disabled | Takes back a full turn, and **redo** replays one — now from `games.undone_moves`, so it survives a reload |
 | 12 | Stockfish always at full strength | Beginner / intermediate / advanced, stored on the game row rather than per browser |
+| 14 | No health endpoint, no tests, no CI | `GET /health`, 53 tests, and a GitHub Action running both suites |
 | 16 | README was from a different project | Rewritten for this one |
 | 17 | Move analysis was computed but never shown | Accuracy and mistake counts, coloured dots on moves |
 | 18 | Game screen unusable below 1024px | Stacks; chat becomes a drawer |
@@ -180,8 +169,7 @@ rediscovered later.
 
 ## Suggested order
 
-1. **Health endpoint and a first handful of tests (#14)** — enough to stop the
-   next change breaking something quietly.
-2. **Production client image (#15)** and **local dev without Docker (#5)**.
-3. **Reliable move saving (#13).**
-4. Then the polish in "Can wait", starting with the untrue landing-page claims.
+1. **Reliable move saving (#13)** — now the easiest way to lose real data.
+2. **Production client image (#15)** and the rest of **local dev without
+   Docker (#5)**.
+3. Then the polish in "Can wait", starting with the untrue landing-page claims.
