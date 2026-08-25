@@ -5,53 +5,40 @@ First written 2026-08-24 after reading through `apps/api` and `apps/client`.
 
 ## Where things stand
 
-Thirteen of the eighteen original items are done. The app now does the whole
+Fourteen of the eighteen original items are done. The app now does the whole
 loop a player expects: sign up, start a game at a chosen strength, play by
 dragging or clicking, see legal moves highlighted, ask the tutor questions by
 text or voice, take moves back and replay them, scrub through the move list to
 review any position, see the game end properly, and see which of your moves
 the engine thought were mistakes.
 
-**Five things are still open, and one of them blocks everything else.** Without
-committed migrations (#1), a fresh clone cannot create its database, so the
-project cannot be deployed or handed to anyone. The other four are quality and
-operations work, not blockers for a person sitting at your machine.
+**Nothing is blocking any more.** Migrations landed on 25 Aug (#1), so a fresh
+clone now builds its own database and the project can be deployed or handed to
+someone else. The four remaining items are quality and operations work, plus
+two follow-ups that migrations have just unblocked.
+
+How the migration setup was fixed is written up in
+[FIXING-DB-MIGRATIONS.md](FIXING-DB-MIGRATIONS.md); how to change the schema
+from here is in
+[CHANGING-THE-DATABASE-SCHEMA.md](CHANGING-THE-DATABASE-SCHEMA.md).
 
 ---
 
 ## Still open
 
-### 1. There are no database migrations — the one real blocker
+### Unblocked by migrations: difficulty and redo on the game row
 
-`apps/api/alembic/versions/` is still empty and nothing calls
-`Base.metadata.create_all`. On a fresh machine `make run` starts everything,
-you press "Sign up", and the API fails because the `users` and `games` tables
-do not exist.
+Two things were built around the missing schema and can now be done properly.
 
-The dev database here only works because a migration was generated and applied
-on 1 Jul and the `postgres_data` volume has survived since. That migration file
-was never committed and is gone. `make drop-db` would destroy the only copy of
-the schema.
+- **AI difficulty is stored per browser.** It lives in `localStorage` because
+  putting it on the game row needed a column. Move it to `games.difficulty` so
+  a game keeps its strength across devices and reloads.
+- **Redo is lost on reload** for the same reason — the redo stack is client-side
+  only.
 
-Verified 2026-08-25: still 0 files in `alembic/versions/`, still no
-`create_all`, and `postgres` is still missing from the api service's
-`depends_on` in `docker-compose.yml`.
-
-**To do:**
-- Clear the stale `alembic_version` row, which points at a revision that no
-  longer exists.
-- `alembic revision --autogenerate -m "users and games"` — **and commit it**.
-- Check it against an empty volume (`make drop-db` then `make run`) so you know
-  it builds the schema from nothing.
-- Run migrations on API startup, or add a step to the Makefile.
-- Add `postgres` to the api service's `depends_on`.
-
-The commands in the README were run against a scratch database and do produce
-the right schema, so this is mostly a matter of doing it and committing.
-
-**This also unblocks two other things:** AI difficulty is stored per browser in
-`localStorage` because putting it on the game row needs a column, and redo is
-lost on reload for the same reason.
+Both are ordinary column additions now. See
+[CHANGING-THE-DATABASE-SCHEMA.md](CHANGING-THE-DATABASE-SCHEMA.md), which walks
+through the difficulty column as its worked example.
 
 ### 5. The API only runs inside Docker
 
@@ -111,6 +98,7 @@ The original numbering, for anyone cross-referencing an older copy:
 
 | # | What it was | Now |
 | --- | --- | --- |
+| 1 | No committed migrations — a fresh clone could not create its database | Initial migration committed, applied on api startup, api waits for a healthy postgres |
 | 2 | Production build failed on a bad compiler option | Builds clean |
 | 3 | No route guard — logged-out users hit a forever spinner | `ProtectedRoute` / `PublicOnlyRoute`, login returns you where you were headed |
 | 4 | Expired tokens froze the app | One `apiFetch` turns any 401 into a clean logout; sessions last a week |
@@ -161,6 +149,12 @@ rediscovered later.
   the cache where it diverges from the game.
 - **Voice chat garbled the move history.** `game_history` arrived as one
   unparsed JSON string.
+- **The initial migration could not be re-run.** `downgrade()` dropped the
+  `users` table but not the `userrole` enum type it created, so
+  `downgrade base` then `upgrade head` failed the second time with
+  `type "userrole" already exists`. Autogenerate never emits the drop. Fixed by
+  amending that migration's `downgrade()` — safe because `upgrade()` and the
+  revision id were untouched, so applied databases still match the file.
 
 **Not fixed, worth knowing:**
 
@@ -194,10 +188,9 @@ rediscovered later.
 
 ## Suggested order
 
-1. **Migrations (#1).** Nothing ships without it, and it unblocks putting
-   difficulty and the redo stack on the game row.
-2. **Health endpoint and a first handful of tests (#14)** — enough to stop the
+1. **Health endpoint and a first handful of tests (#14)** — enough to stop the
    next change breaking something quietly.
-3. **Production client image (#15)** and **local dev without Docker (#5)**.
-4. **Reliable move saving (#13).**
+2. **Production client image (#15)** and **local dev without Docker (#5)**.
+3. **Reliable move saving (#13).**
+4. **Difficulty and redo on the game row** — small now that migrations work.
 5. Then the polish in "Can wait", starting with the untrue landing-page claims.

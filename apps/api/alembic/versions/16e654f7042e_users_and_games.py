@@ -54,3 +54,6 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_users_email'), table_name='users')
     op.drop_table('users')
     # ### end Alembic commands ###
+    # The enum type outlives the table that created it, and autogenerate does
+    # not emit this. Without it, re-running upgrade fails on CREATE TYPE.
+    sa.Enum(name='userrole').drop(op.get_bind())
