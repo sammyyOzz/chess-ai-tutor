@@ -49,6 +49,7 @@ os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ.setdefault("LOG_DIR", tempfile.mkdtemp(prefix="chess-test-logs-"))
 os.environ.setdefault("JWT_SECRET", "test-secret-not-used-anywhere-real")
 os.environ.setdefault("STOCKFISH_PATH", "/usr/games/stockfish")
+os.environ.setdefault("GOOGLE_CLIENT_ID", "test-client-id.apps.googleusercontent.com")
 for key in ("OPENAI_API_KEY", "GROQ_API_KEY", "GOOGLE_API_KEY"):
     os.environ.setdefault(key, "test-key")
 

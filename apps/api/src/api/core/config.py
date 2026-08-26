@@ -28,6 +28,13 @@ class Config(BaseSettings):
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 7
 
     # ================================
+    # GOOGLE SIGN-IN
+    # ================================
+    # OAuth client id from the Google Cloud console. The ID token the browser
+    # sends must have been minted for it. Blank disables Google sign-in.
+    GOOGLE_CLIENT_ID: str = ""
+
+    # ================================
     # DATABASE
     # ================================
     DATABASE_URL: str

@@ -31,10 +31,14 @@ FROM deps AS build
 
 COPY . .
 
-# Vite inlines this into the bundle, so unlike the API's settings it has to be
-# present at build time. Passed with --build-arg VITE_API_URL=...
+# Vite inlines these into the bundle, so unlike the API's settings they have to
+# be present at build time. Passed with --build-arg VITE_API_URL=...
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
+
+# Optional: without it the Google button is simply not rendered.
+ARG VITE_GOOGLE_CLIENT_ID
+ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
 
 RUN yarn build
 

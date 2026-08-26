@@ -14,6 +14,7 @@ import {
 import { loginSchema, type LoginSchema } from "@/validations/auth"
 import { loginUser } from "@/api/auth"
 import { useAuth } from "@/context/auth-context"
+import { GoogleSignIn } from "@/components/google-sign-in"
 
 function LoginPage() {
   const navigate = useNavigate()
@@ -92,6 +93,8 @@ function LoginPage() {
             {isSubmitting ? "Signing in..." : "Sign in"}
           </Button>
         </form>
+
+        <GoogleSignIn redirectTo={redirectTo} />
 
         <p className="text-center text-sm text-gray-300">
           Don't have an account?{" "}

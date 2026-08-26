@@ -28,6 +28,8 @@ dependencies = [
     "psycopg2-binary>=2.9.12",
     "passlib[bcrypt]>=1.7.4",
     "python-jose[cryptography]>=3.5.0",
+    # Verifies the Google ID token the browser sends to /auth/google.
+    "google-auth>=2.38.0",
 ]
 
 [dependency-groups]

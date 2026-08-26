@@ -85,11 +85,28 @@ the built assets from nginx, and the API's ships runtime dependencies only:
 ```bash
 docker build -f apps/api/Dockerfile --target production -t chess-api .
 docker build apps/client --target production \
-  --build-arg VITE_API_URL=https://your-api/api/v1 -t chess-client .
+  --build-arg VITE_API_URL=https://your-api/api/v1 \
+  --build-arg VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com \
+  -t chess-client .
 ```
 
-`VITE_API_URL` is a build argument for the client because Vite inlines it into
-the bundle; it cannot be supplied at run time.
+`VITE_API_URL` and `VITE_GOOGLE_CLIENT_ID` are build arguments for the client
+because Vite inlines them into the bundle; they cannot be supplied at run time.
+
+### Google sign-in
+
+Optional — leave it unconfigured and the app runs with password sign-in only.
+
+Create an OAuth 2.0 **Web application** client at
+[console.cloud.google.com](https://console.cloud.google.com) under
+*APIs & Services -> Credentials*, add `http://localhost:5173` to its
+*Authorised JavaScript origins*, and put the client id in `.env` as both
+`GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`. No client secret is needed: the
+browser gets an ID token from Google and the API verifies its signature.
+
+Sign-in and sign-up are the same button. An account is matched by verified
+email, so someone who originally registered with a password lands back in that
+same account — and their password keeps working.
 
 ### The database
 
