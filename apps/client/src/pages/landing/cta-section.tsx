@@ -13,7 +13,7 @@ function CtaSection() {
           <div>
             <h2 className="text-2xl font-bold text-foreground">Ready to Challenge the AI?</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Join thousands of players and experience the future of chess.
+              Start a game, ask why a move was bad, and get a straight answer.
             </p>
           </div>
         </div>

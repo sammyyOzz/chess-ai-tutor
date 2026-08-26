@@ -1,13 +1,12 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Play } from 'lucide-react'
+import { ArrowRight, Cpu, MessageSquare, Mic, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import heroImage from '@/assets/images/hero-chess.png'
 
-const avatars = [
-  { initials: 'M', from: 'from-primary', to: 'to-accent-violet' },
-  { initials: 'A', from: 'from-accent-violet', to: 'to-primary' },
-  { initials: 'J', from: 'from-primary', to: 'to-sky-400' },
-  { initials: 'L', from: 'from-accent-violet', to: 'to-fuchsia-500' },
+const proofPoints = [
+  { icon: Cpu, label: 'Stockfish engine' },
+  { icon: MessageSquare, label: 'Every move explained' },
+  { icon: Mic, label: 'Play by voice' },
 ]
 
 function HeroSection() {
@@ -49,8 +48,8 @@ function HeroSection() {
               size="lg"
               className="h-12 gap-5 rounded-xl border-[#474b59] bg-transparent px-6 text-sm font-bold dark:bg-transparent"
             >
-              <a href="#demo">
-                Watch Demo
+              <a href="#play">
+                See it in action
                 <span className="flex size-[18px] items-center justify-center rounded-full border border-current">
                   <Play className="size-2.5 fill-current" />
                 </span>
@@ -58,18 +57,15 @@ function HeroSection() {
             </Button>
           </div>
 
-          <div className="mt-9 flex items-center gap-3">
-            <div className="flex -space-x-3">
-              {avatars.map((avatar) => (
-                <span
-                  key={avatar.initials}
-                  className={`flex size-9 items-center justify-center rounded-full bg-gradient-to-br ${avatar.from} ${avatar.to} text-[11px] font-semibold text-white ring-2 ring-[#c9cbd4]`}
-                >
-                  {avatar.initials}
+          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
+            {proofPoints.map(({ icon: Icon, label }) => (
+              <span key={label} className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <Icon className="size-4" strokeWidth={1.75} />
                 </span>
-              ))}
-            </div>
-            <span className="text-sm text-muted-foreground">Join 50,000+ players worldwide</span>
+                {label}
+              </span>
+            ))}
           </div>
         </div>
 

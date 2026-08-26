@@ -6,10 +6,8 @@ import Logo from './logo'
 
 const links = [
   { label: 'Home', href: '#home' },
-  { label: 'Play', href: '#play' },
-  { label: 'Learn', href: '#learn' },
   { label: 'Features', href: '#features' },
-  { label: 'Pricing', href: '#pricing' },
+  { label: 'Preview', href: '#play' },
   { label: 'About', href: '#about' },
 ]
 

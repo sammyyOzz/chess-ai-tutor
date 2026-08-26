@@ -6,8 +6,8 @@ const highlights = [
   {
     icon: Brain,
     tint: 'bg-accent-violet/10 text-accent-violet',
-    title: 'Adaptive AI opponent',
-    description: 'Plays at your level and sharpens as you improve.',
+    title: 'Stockfish, at your level',
+    description: 'Six strengths, from a forgiving Novice to the full engine.',
   },
   {
     icon: GraduationCap,
@@ -18,16 +18,9 @@ const highlights = [
   {
     icon: ChartColumn,
     tint: 'bg-emerald-500/10 text-emerald-400',
-    title: 'Progress you can see',
-    description: 'Track your strengths, weaknesses, and growth.',
+    title: 'Mistakes you can see',
+    description: 'Every move marked good, inaccuracy, mistake or blunder.',
   },
-]
-
-const avatars = [
-  { initials: 'M', from: 'from-primary', to: 'to-accent-violet' },
-  { initials: 'A', from: 'from-accent-violet', to: 'to-primary' },
-  { initials: 'J', from: 'from-primary', to: 'to-sky-400' },
-  { initials: 'L', from: 'from-accent-violet', to: 'to-fuchsia-500' },
 ]
 
 /* A faint chessboard, faded out toward the edges so it reads as texture, not a grid. */
@@ -71,7 +64,7 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
           </h2>
 
           <p className="mt-5 text-base leading-relaxed text-muted-foreground">
-            Sign in to play adaptive AI, review your games, and turn every mistake into the
+            Sign in to play the engine, review your games, and turn every mistake into the
             lesson that fixes it.
           </p>
 
@@ -91,17 +84,12 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="relative flex items-center gap-3">
-          <div className="flex -space-x-3">
-            {avatars.map((avatar) => (
-              <span
-                key={avatar.initials}
-                className={`flex size-9 items-center justify-center rounded-full bg-linear-to-br ${avatar.from} ${avatar.to} text-[11px] font-semibold text-white ring-2 ring-[#141930]`}
-              >
-                {avatar.initials}
-              </span>
-            ))}
-          </div>
-          <span className="text-sm text-muted-foreground">Join 50,000+ players worldwide</span>
+          <span className="flex size-9 items-center justify-center rounded-full bg-primary/15 text-base">
+            ♟
+          </span>
+          <span className="text-sm text-muted-foreground">
+            Free to play. Every game is saved, so you can pick any of them back up.
+          </span>
         </div>
       </aside>
 

@@ -115,6 +115,17 @@ rediscovered later.
   amending that migration's `downgrade()` — safe because `upgrade()` and the
   revision id were untouched, so applied databases still match the file.
 
+- **The landing page claimed things that were not true.** "50,000+ players",
+  "2M+ games" and "15,000+ tournaments joined" in the hero, the stats bar and
+  the sign-in aside; app store buttons for mobile apps that do not exist; and
+  dead `href="#"` links in the footer and nav. The numbers are now capability
+  facts drawn from the code, unbuilt features (tournaments, leaderboards,
+  puzzles, mobile apps) carry a *Coming soon* label, and every remaining link
+  goes somewhere real. The landing preview was rebuilt from the real game
+  screen — same panels, same board colours, `∞` where the clock would be —
+  rather than inventing ratings, timers and an evaluation bar the app has
+  never had.
+
 **Not fixed, worth knowing:**
 
 - **The tests are API-only.** `apps/api/tests` covers the server, but nothing
@@ -138,10 +149,6 @@ rediscovered later.
 - **Root-owned logs.** `docker-compose.yml` still runs the api as `user: root`
   to work around a volume permission problem, defeating the non-root user the
   Dockerfile creates.
-- **Dead landing-page links.** Two `href="#"` links in the footer, plus the
-  "download" button.
-- **"50,000+ players"** appears in `hero-section.tsx` and `stats-bar.tsx`. Not
-  true yet, and the sort of thing that is embarrassing on launch day.
 - **`notebooks/`** still holds the prototype agents, now duplicated in
   `apps/api`. Worth deleting or clearly marking as history.
 
@@ -152,10 +159,8 @@ rediscovered later.
 Nothing here blocks a deploy. In rough order of how much they would embarrass
 you:
 
-1. **The untrue landing-page claims** — "50,000+ players" is the sort of thing
-   someone screenshots.
-2. **Client tests.** The trickiest state in the app is now in the browser and
+1. **Client tests.** The trickiest state in the app is now in the browser and
    none of it is covered.
-3. **Root-owned logs**, which is also what forces `make api` to use its own
+2. **Root-owned logs**, which is also what forces `make api` to use its own
    log directory.
-4. The rest of "Can wait".
+3. The rest of "Can wait".
