@@ -15,8 +15,11 @@ import { registerSchema, type RegisterSchema } from "@/validations/auth"
 import { registerUser } from "@/api/auth"
 import { useAuth } from "@/context/auth-context"
 import { GoogleSignIn } from "@/components/google-sign-in"
+import { usePageTitle } from "@/hooks/use-page-title"
 
 function RegisterPage() {
+  usePageTitle("Create an account — AI Chess")
+
   const navigate = useNavigate()
 
   const { _setUser } = useAuth()

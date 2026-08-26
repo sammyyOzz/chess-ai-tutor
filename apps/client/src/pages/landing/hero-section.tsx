@@ -74,6 +74,8 @@ function HeroSection() {
         <img
           src={heroImage}
           alt="A black chess king beside a glowing wireframe king"
+          width={1030}
+          height={832}
           className="pointer-events-none -mr-6 w-[calc(100%+1.5rem)] max-w-none select-none lg:-mr-10 lg:w-[calc(100%+2.5rem)]"
         />
       </div>

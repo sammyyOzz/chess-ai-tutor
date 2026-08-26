@@ -15,8 +15,11 @@ import { loginSchema, type LoginSchema } from "@/validations/auth"
 import { loginUser } from "@/api/auth"
 import { useAuth } from "@/context/auth-context"
 import { GoogleSignIn } from "@/components/google-sign-in"
+import { usePageTitle } from "@/hooks/use-page-title"
 
 function LoginPage() {
+  usePageTitle("Sign in — AI Chess")
+
   const navigate = useNavigate()
   const location = useLocation()
 

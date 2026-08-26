@@ -24,8 +24,11 @@ import {
   DIFFICULTY_INFO,
 } from '@/lib/difficulty'
 import type { Difficulty } from '@/types'
+import { usePageTitle } from '@/hooks/use-page-title'
 
 function StartGame() {
+  usePageTitle('Your games — AI Chess')
+
   const navigate = useNavigate()
   const { user } = useAuth()
   const { handleGameIdChange } = useChess()

@@ -87,11 +87,19 @@ docker build -f apps/api/Dockerfile --target production -t chess-api .
 docker build apps/client --target production \
   --build-arg VITE_API_URL=https://your-api/api/v1 \
   --build-arg VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com \
+  --build-arg VITE_SITE_URL=https://your-site \
   -t chess-client .
 ```
 
-`VITE_API_URL` and `VITE_GOOGLE_CLIENT_ID` are build arguments for the client
-because Vite inlines them into the bundle; they cannot be supplied at run time.
+`VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID` and `VITE_SITE_URL` are build arguments
+for the client because Vite inlines them into the bundle; they cannot be
+supplied at run time.
+
+`VITE_SITE_URL` is the public origin of the frontend, with no trailing slash. It
+is baked into the canonical URL, the Open Graph and Twitter link-preview tags
+and `sitemap.xml`, all of which need absolute URLs. Set it before going live —
+without it the build falls back to `http://localhost:5173`, and shared links
+show no preview card.
 
 ### Google sign-in
 

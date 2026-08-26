@@ -20,8 +20,11 @@ import {
   StatsPanel,
   ThinkingPanel,
 } from './game-panels'
+import { usePageTitle } from '@/hooks/use-page-title'
 
 function GamePage() {
+  usePageTitle('Playing — AI Chess')
+
   const {
     restoreGame,
     handleGameIdChange,
