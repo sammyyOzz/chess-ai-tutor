@@ -12,7 +12,6 @@ import {
   fetchGame,
   postMove,
   redoMove as redoMoveRequest,
-  setGameDifficulty,
   undoMove as undoMoveRequest,
 } from '@/api/game'
 import type { MovePayload } from '@/api/game'
@@ -47,7 +46,6 @@ interface ChessContextType {
   isRedoing: boolean;
   gameResult: GameResult | null;
   difficulty: Difficulty;
-  changeDifficulty: (difficulty: Difficulty) => void;
 
   // Chat state
   messages: Message[];
@@ -86,6 +84,17 @@ const INITIAL_MESSAGE: Message = {
 /* Two attempts, then stop: a resync puts the board back on the engine's turn,
    so an unsaveable AI move would otherwise retry forever. */
 const MAX_ENGINE_SAVE_FAILURES = 2
+
+/* How long a piece takes to slide to its new square. react-chessboard defaults
+   to this; the board passes it back in so both sides agree on the number. */
+export const MOVE_ANIMATION_MS = 300
+
+/* Holds the engine's reply until the player's move has finished animating. */
+const settleAfter = (playerMoveAt: number) => {
+  const remaining = MOVE_ANIMATION_MS - (Date.now() - playerMoveAt)
+  if (remaining <= 0) return Promise.resolve()
+  return new Promise((resolve) => setTimeout(resolve, remaining))
+}
 
 const STREAMING_CONFIG = {
   baseDelay: 15,
@@ -195,6 +204,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (turn === "w") return;
 
+    /* The player's piece is sliding to its square as this runs. react-chessboard
+       cancels an animation in flight when a new position arrives, so an engine
+       that answers quickly would snap both pieces into place instead. */
+    const playerMoveAt = Date.now()
+
     const makeComputerMove = async () => {
       if (game.isGameOver()) {
         return
@@ -215,6 +229,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
         const fromSquare = `${res.best_move[0]}${res.best_move[1]}`;
         const toSquare = `${res.best_move[2]}${res.best_move[3]}`;
+
+        await settleAfter(playerMoveAt)
 
         const isMoveSuccess = makeMove(fromSquare, toSquare);
 
@@ -427,18 +443,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   }
 
   const returnToLive = () => setReviewPly(null)
-
-  const changeDifficulty = (next: Difficulty) => {
-    const previous = difficulty
-    setDifficulty(next)
-    setGameDifficulty(gameId, next).catch((error) => {
-      // Put the control back where the server still has it, rather than
-      // leaving the panel claiming a level the engine will not play at.
-      console.error('Failed to save difficulty:', error)
-      setDifficulty(previous)
-      toast.error('Could not change difficulty')
-    })
-  }
 
   const handleResponse = (response: ChatResponse, updatedMessages: Message[]) => {
     const fromSquare = response.from_square
@@ -704,7 +708,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         isRedoing,
         gameResult,
         difficulty,
-        changeDifficulty,
       }}
     >
       {children}

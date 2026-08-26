@@ -132,10 +132,10 @@ function StartGame() {
         </div>
 
         {/* New Game Card */}
-        <div className="mb-10 max-w-md">
+        <div className="mb-10 max-w-xl">
           <div className="mb-3">
-            <p className="mb-2 text-sm font-medium text-gray-300">AI strength</p>
-            <div className="flex flex-wrap gap-2">
+            <p className="mb-2 text-sm font-medium text-gray-300">Difficulty</p>
+            <div className="grid grid-cols-2 gap-2">
               {DIFFICULTIES.map((level) => {
                 const isActive = level === difficulty
                 return (

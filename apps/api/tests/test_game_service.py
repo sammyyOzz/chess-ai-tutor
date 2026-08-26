@@ -8,6 +8,7 @@ from api.services.game import (
     redo_move,
     save_move,
     undo_move,
+    update_game,
 )
 
 
@@ -155,11 +156,20 @@ def test_playing_on_discards_the_undone_line(db, user):
 
 
 def test_a_new_game_starts_at_the_chosen_strength(db, user):
-    game = create_game(db, user.id, "advanced")
+    game = create_game(db, user.id, "grandmaster")
 
-    assert game.difficulty == "advanced"
+    assert game.difficulty == "grandmaster"
     assert game.undone_moves == []
 
 
-def test_difficulty_defaults_to_intermediate(db, user):
-    assert create_game(db, user.id).difficulty == "intermediate"
+def test_difficulty_defaults_to_club(db, user):
+    assert create_game(db, user.id).difficulty == "club"
+
+
+def test_difficulty_survives_an_update(db, user):
+    """It is fixed for the whole game, so nothing update_game touches moves it."""
+    game = create_game(db, user.id, "novice")
+
+    game = update_game(db, game.id, user.id, status="completed")
+
+    assert game.difficulty == "novice"

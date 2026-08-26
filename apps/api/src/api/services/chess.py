@@ -41,18 +41,22 @@ def get_legal_moves_service(fen: str) -> dict:
 
 
 # Stockfish at full strength beats every beginner, which is the wrong opponent
-# for a tutoring app. Each level pairs a skill setting with a search depth.
+# for a tutoring app. Each level pairs a skill setting with a search depth, and
+# the ladder is named after the chess title it plays roughly like.
 DIFFICULTY_LEVELS = {
-  "beginner": {"skill_level": 1, "depth": 5},
-  "intermediate": {"skill_level": 8, "depth": 10},
-  "advanced": {"skill_level": 20, "depth": 15},
+  "novice": {"skill_level": 0, "depth": 2},
+  "casual": {"skill_level": 3, "depth": 4},
+  "club": {"skill_level": 7, "depth": 7},
+  "candidate": {"skill_level": 11, "depth": 10},
+  "master": {"skill_level": 16, "depth": 13},
+  "grandmaster": {"skill_level": 20, "depth": 16},
 }
 
-DEFAULT_DIFFICULTY = "intermediate"
+DEFAULT_DIFFICULTY = "club"
 
 # Analysis and the tutor's advice always want the strongest move available,
 # regardless of what the opponent is set to.
-FULL_STRENGTH = DIFFICULTY_LEVELS["advanced"]
+FULL_STRENGTH = DIFFICULTY_LEVELS["grandmaster"]
 
 
 def get_best_move_service(fen: str, difficulty: str | None = None) -> dict:

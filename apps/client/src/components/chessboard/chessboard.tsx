@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Chessboard as ReactChessboard } from "react-chessboard";
 import type { Piece, Square } from "react-chessboard/dist/chessboard/types";
-import { useChess } from "@/context/chess-context";
+import { MOVE_ANIMATION_MS, useChess } from "@/context/chess-context";
 
 const ACCENT = "226, 185, 111"; // the app's gold, as rgb parts for alpha use
 
@@ -99,6 +99,7 @@ export function Chessboard() {
     <div className="relative h-full w-full">
       <ReactChessboard
         position={displayPosition}
+        animationDuration={MOVE_ANIMATION_MS}
         onPieceDrop={handleDrop}
         onSquareClick={handleSquareClick}
         /* No onPieceDragEnd counterpart: react-dnd fires it *after* the

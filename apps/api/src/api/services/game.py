@@ -10,7 +10,7 @@ class IllegalMoveError(Exception):
 STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 
-def create_game(db: Session, user_id: str, difficulty: str = "intermediate") -> Game:
+def create_game(db: Session, user_id: str, difficulty: str = "club") -> Game:
     game = Game(
         user_id=user_id,
         fen=STARTING_FEN,
@@ -142,16 +142,17 @@ def update_game(
     game_id: str,
     user_id: str,
     status: str | None = None,
-    difficulty: str | None = None,
 ) -> Game | None:
-    """Patches the fields a player can change from the game screen."""
+    """Patches the fields a player can change from the game screen.
+
+    Difficulty is not among them: it is chosen when the game is created and
+    stays put for the whole game.
+    """
     game = get_game(db, game_id, user_id)
     if not game:
         return None
     if status is not None:
         game.status = status
-    if difficulty is not None:
-        game.difficulty = difficulty
     db.commit()
     db.refresh(game)
     return game

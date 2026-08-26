@@ -1,6 +1,6 @@
 from api.core.logging import get_logger
 from fastapi import Depends, Request, APIRouter, HTTPException
-from api.api.models import ComputerMoveRequest, ComputerMoveResponse
+from api.api.models import ComputerMoveRequest, ComputerMoveResponse, Difficulty
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Literal
@@ -16,8 +16,6 @@ logger = get_logger(__name__)
 
 game_router = APIRouter()
 
-Difficulty = Literal["beginner", "intermediate", "advanced"]
-
 class SaveMoveRequest(BaseModel):
     from_square: str
     to_square: str
@@ -25,11 +23,12 @@ class SaveMoveRequest(BaseModel):
     fen_after: str
 
 class UpdateGameRequest(BaseModel):
+    # Difficulty is deliberately absent: it is fixed when the game is created,
+    # so a player cannot soften the engine partway through a game.
     status: Literal["active", "completed", "abandoned"] | None = None
-    difficulty: Difficulty | None = None
 
 class NewGameRequest(BaseModel):
-    difficulty: Difficulty = "intermediate"
+    difficulty: Difficulty = "club"
 
 def format_game(game):
     return {
@@ -50,7 +49,7 @@ def new_game(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    difficulty = body.difficulty if body else "intermediate"
+    difficulty = body.difficulty if body else "club"
     game = create_game(db, current_user.id, difficulty)
     return format_game(game)
 
@@ -138,7 +137,7 @@ def patch_game(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    game = update_game(db, game_id, current_user.id, body.status, body.difficulty)
+    game = update_game(db, game_id, current_user.id, body.status)
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
     return format_game(game)

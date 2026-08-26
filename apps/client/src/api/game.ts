@@ -90,20 +90,6 @@ export async function endGame(
   return res.json();
 }
 
-export async function setGameDifficulty(
-  gameId: string,
-  difficulty: Difficulty,
-): Promise<SavedGame> {
-  const res = await apiFetch(`/games/${gameId}`, {
-    method: "PATCH",
-    body: JSON.stringify({ difficulty }),
-  });
-  if (!res.ok) {
-    throw new Error("Failed to update difficulty");
-  }
-  return res.json();
-}
-
 /** Asks Stockfish for its reply. Not persistence like the rest of this file,
  *  but it is part of playing a game and the API serves it from the same
  *  router. */

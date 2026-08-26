@@ -16,7 +16,8 @@ class Game(Base):
   # a redo survives a reload; playing a new move clears it.
   undone_moves = Column(JSON, default=list, server_default="[]")
   status = Column(String, default="active")  # active, completed, abandoned
-  difficulty = Column(String, nullable=False, server_default="intermediate")  # beginner, intermediate, advanced
+  # Fixed at creation; see api.services.chess.DIFFICULTY_LEVELS for the ladder.
+  difficulty = Column(String, nullable=False, server_default="club")
   created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
   updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 

@@ -1,6 +1,8 @@
 from pydantic import BaseModel, Field
 from typing import Optional, Literal, List
 
+Difficulty = Literal["novice", "casual", "club", "candidate", "master", "grandmaster"]
+
 class Message(BaseModel):
   role: str = Field(..., description="The role of the message sender (user or assistant)")
   content: str = Field(..., description="The content of the message")
@@ -66,8 +68,8 @@ class ErrorChunk(BaseModel):
 
 class ComputerMoveRequest(BaseModel):
   game_state_fen: str = Field(..., description="The current game state in the FEN string format.")
-  difficulty: Literal["beginner", "intermediate", "advanced"] = Field(
-    default="intermediate", description="How strongly the engine should play."
+  difficulty: Difficulty = Field(
+    default="club", description="How strongly the engine should play."
   )
 
 class EvaluationType(BaseModel):

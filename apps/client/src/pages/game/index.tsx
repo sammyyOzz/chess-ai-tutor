@@ -36,7 +36,6 @@ function GamePage() {
     isRedoing,
     gameResult,
     difficulty,
-    changeDifficulty,
     reviewPly,
     isReviewing,
     goToPly,
@@ -200,11 +199,7 @@ function GamePage() {
           </div>
 
           <div className="min-w-[200px] flex-1 shrink-0 lg:mt-auto lg:w-full lg:min-w-0 lg:flex-none lg:pt-3">
-            <DifficultyPanel
-              value={difficulty}
-              onChange={changeDifficulty}
-              disabled={isComputerMoveLoading}
-            />
+            <DifficultyPanel value={difficulty} />
           </div>
         </aside>
 
