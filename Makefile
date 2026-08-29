@@ -25,6 +25,12 @@ api:
 	LOG_DIR=.logs \
 	uv run --package api uvicorn api.app:app --reload --port $(API_PORT)
 
+# Creates the two Pro plans on the Paystack account named by PAYSTACK_SECRET_KEY
+# and prints the plan codes to paste into .env. Run once per account.
+# Runs from the repo root so the config finds .env there.
+paystack-plans:
+	uv run --package api python apps/api/scripts/create_paystack_plans.py
+
 drop-db:
 	docker compose down -v
 

@@ -7,8 +7,9 @@ const columns = [
     title: 'Product',
     links: [
       { label: 'Play', to: '/game' },
-      { label: 'Features', to: '#features' },
-      { label: 'Game preview', to: '#play' },
+      { label: 'Pricing', to: '/pricing' },
+      { label: 'Features', to: '/#features' },
+      { label: 'Game preview', to: '/#play' },
     ],
   },
   {

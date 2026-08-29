@@ -9,6 +9,7 @@ from api.core.database import get_db
 from api.api.dependencies import get_current_user
 from api.api.rate_limit import engine_rate_limit
 from api.models.user import User
+from api.services import entitlements
 from api.services.game import IllegalMoveError, create_game, get_game, get_games, save_move, undo_move, redo_move, update_game, delete_game
 
 
@@ -49,6 +50,19 @@ def new_game(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    limit = entitlements.limits_for(current_user).saved_games
+    if limit is not None and len(get_games(db, current_user.id)) >= limit:
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "code": "saved_games_limit",
+                "message": (
+                    f"The free plan keeps {limit} games. Delete one, "
+                    "or upgrade to Pro for unlimited saved games."
+                ),
+            },
+        )
+
     difficulty = body.difficulty if body else "club"
     game = create_game(db, current_user.id, difficulty)
     return format_game(game)

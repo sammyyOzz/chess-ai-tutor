@@ -200,6 +200,7 @@ dependencies = [
     { name = "google-auth" },
     { name = "google-genai" },
     { name = "groq" },
+    { name = "httpx" },
     { name = "instructor" },
     { name = "langgraph" },
     { name = "openai" },
@@ -218,7 +219,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "pytest" },
     { name = "watchdog", extra = ["watchmedo"] },
 ]
@@ -232,6 +232,7 @@ requires-dist = [
     { name = "google-auth", specifier = ">=2.38.0" },
     { name = "google-genai", specifier = ">=1.57.0" },
     { name = "groq", specifier = ">=1.0.0" },
+    { name = "httpx", specifier = ">=0.28.0" },
     { name = "instructor", specifier = ">=1.15.1" },
     { name = "langgraph", specifier = ">=1.2.0" },
     { name = "openai", specifier = ">=2.15.0" },
@@ -250,7 +251,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx", specifier = ">=0.28.0" },
     { name = "pytest", specifier = ">=8.3.0" },
     { name = "watchdog", extras = ["watchmedo"], specifier = ">=6.0.0" },
 ]

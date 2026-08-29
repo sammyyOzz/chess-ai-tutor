@@ -1,4 +1,4 @@
-import { apiFetch, errorMessage } from "@/api/http";
+import { apiFetch, errorMessage, planLimitError } from "@/api/http";
 import type { ComputerMoveRequest, ComputerMoveResponse, Difficulty, SavedGame } from "@/types";
 
 export async function createGame(difficulty: Difficulty): Promise<{ id: string }> {
@@ -7,7 +7,8 @@ export async function createGame(difficulty: Difficulty): Promise<{ id: string }
     body: JSON.stringify({ difficulty }),
   });
   if (!res.ok) {
-    throw new Error("Failed to create game");
+    // The free plan caps how many games are kept; that needs its own message.
+    throw (await planLimitError(res)) ?? new Error("Failed to create game");
   }
   const data = await res.json();
   return { id: data.id };

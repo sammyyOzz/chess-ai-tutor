@@ -39,6 +39,9 @@ class UserResponse(BaseModel):
   email: EmailStr
   username: str
   role: str
+  # The plan in force right now, not the column: an admin, or a pro account
+  # whose paid period has run out, are both different from `user.plan`.
+  plan: str
   created_at: datetime
 
   @classmethod
@@ -48,6 +51,7 @@ class UserResponse(BaseModel):
       email=user.email,
       username=user.username,
       role=user.role.value,
+      plan="pro" if user.has_pro else "free",
       created_at=user.created_at,
     )
 

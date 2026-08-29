@@ -15,7 +15,8 @@ import {
   undoMove as undoMoveRequest,
 } from '@/api/game'
 import type { MovePayload } from '@/api/game'
-import { UnauthorizedError } from '@/api/http'
+import { PlanLimitError, UnauthorizedError } from '@/api/http'
+import { useSubscription } from '@/context/subscription-context'
 import { DEFAULT_DIFFICULTY } from '@/lib/difficulty'
 import type { Difficulty } from '@/types'
 
@@ -55,6 +56,10 @@ interface ChessContextType {
   thoughtProcess: ThoughtEntry[];
   sendMessage: (content: string) => Promise<void>;
   sendAudioMessage: (audioBlob: Blob) => Promise<void>;
+  /** Set when the month's tutor or voice allowance runs out, so the sidebar
+   *  can offer an upgrade instead of a generic failure. */
+  planLimit: PlanLimitError | null;
+  dismissPlanLimit: () => void;
 
   // UI state
   sidebarOpen: boolean;
@@ -106,9 +111,12 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const chessGameRef = useRef(new Chess())
   const game = chessGameRef.current
 
+  const { refresh: refreshSubscription } = useSubscription()
+
   const [chessPosition, setChessPosition] = useState(game.fen())
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
+  const [planLimit, setPlanLimit] = useState<PlanLimitError | null>(null)
   // Below lg the chat is a drawer over the board, so it must not open on top
   // of the game by default.
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -546,10 +554,18 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         handleResponse(responseData, updatedMessages)
       }
     } catch (error) {
-      console.error('Error in sendMessage:', error)
-      const errMsg: Message = { role: 'assistant', content: '⚠️ Something went wrong. Please try again.' }
-      setMessages([...updatedMessages, errMsg])
+      if (error instanceof PlanLimitError) {
+        setPlanLimit(error)
+        setMessages(updatedMessages)
+      } else {
+        console.error('Error in sendMessage:', error)
+        const errMsg: Message = { role: 'assistant', content: '⚠️ Something went wrong. Please try again.' }
+        setMessages([...updatedMessages, errMsg])
+      }
     } finally {
+      // The reply just spent an allowance; the counter in the sidebar should
+      // say so.
+      refreshSubscription()
       setLoading(false)
       setStreamingContent('')
       setDisplayedContent('')
@@ -613,10 +629,15 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         handleResponse(responseData, updatedMessages)
       }
     } catch (error) {
-      console.error('Error in sendAudioMessage:', error)
-      const errMsg: Message = { role: 'assistant', content: '⚠️ Audio processing failed. Please try again.' }
-      setMessages([...messages, errMsg])
+      if (error instanceof PlanLimitError) {
+        setPlanLimit(error)
+      } else {
+        console.error('Error in sendAudioMessage:', error)
+        const errMsg: Message = { role: 'assistant', content: '⚠️ Audio processing failed. Please try again.' }
+        setMessages([...messages, errMsg])
+      }
     } finally {
+      refreshSubscription()
       setLoading(false)
       setStreamingContent('')
       setDisplayedContent('')
@@ -697,6 +718,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         thoughtProcess,
         sendMessage,
         sendAudioMessage,
+        planLimit,
+        dismissPlanLimit: () => setPlanLimit(null),
         sidebarOpen,
         setSidebarOpen,
         restoreGame,

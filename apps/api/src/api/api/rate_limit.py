@@ -7,6 +7,7 @@ from api.api.dependencies import get_current_user
 from api.core.logging import get_logger
 from api.core.redis import redis_client
 from api.models.user import User
+from api.services import entitlements
 
 logger = get_logger(__name__)
 
@@ -57,3 +58,53 @@ agent_rate_limit = RateLimiter(limit=30, window_seconds=60, name="agent")
 
 # Stockfish only, but one engine search per request at depth 15.
 engine_rate_limit = RateLimiter(limit=120, window_seconds=60, name="engine")
+
+
+class MonthlyQuota:
+    """Spends a plan allowance, on top of the per-minute rate limit.
+
+    The rate limit stops a burst; this stops a month's worth. Both apply to the
+    same routes, so this depends on the rate limiter rather than replacing it.
+
+    A request that needs two allowances — a voice turn is also a tutor message —
+    takes them in order and gives back what it already took if a later one is
+    exhausted, so a refused request never costs the player anything.
+    """
+
+    def __init__(self, *buckets: str):
+        self.buckets = buckets
+
+    def __call__(self, current_user: User = Depends(agent_rate_limit)) -> User:
+        spent = []
+
+        for bucket in self.buckets:
+            if entitlements.consume(bucket, current_user):
+                spent.append(bucket)
+                continue
+
+            for used_bucket in spent:
+                entitlements.refund(used_bucket, current_user)
+
+            limit = entitlements.limits_for(current_user)
+            message = (
+                f"You've used all {limit.voice_turns_per_month} voice turns on the free plan this month."
+                if bucket == entitlements.VOICE
+                else f"You've used all {limit.tutor_messages_per_month} tutor messages on the free plan this month."
+            )
+            logger.info("Quota exhausted: user_id=%s bucket=%s", current_user.id, bucket)
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail={
+                    "code": "quota_exhausted",
+                    "bucket": bucket,
+                    "message": f"{message} Upgrade to Pro for unlimited access.",
+                },
+            )
+
+        return current_user
+
+
+# Typing to the tutor spends a message; talking to it spends a voice turn and a
+# message, since the same agents run either way.
+tutor_quota = MonthlyQuota(entitlements.TUTOR)
+voice_quota = MonthlyQuota(entitlements.VOICE, entitlements.TUTOR)

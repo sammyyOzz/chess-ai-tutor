@@ -59,17 +59,19 @@ DEFAULT_DIFFICULTY = "club"
 FULL_STRENGTH = DIFFICULTY_LEVELS["grandmaster"]
 
 
-def get_best_move_service(fen: str, difficulty: str | None = None) -> dict:
+def get_best_move_service(fen: str, difficulty: str | None = None, depth: int | None = None) -> dict:
   """Get the best move for the current board position using Stockfish. Returns the best move in UCI format, the evaluation of the position, and the top 3 moves with their evaluations.
 
-  `difficulty` weakens the engine for gameplay; omit it for analysis."""
+  `difficulty` weakens the engine for gameplay; omit it for analysis.
+  `depth` overrides how far the search runs, which is how the free and pro
+  plans get shallower and deeper move analysis from the same engine."""
 
   settings = DIFFICULTY_LEVELS.get(difficulty or "", FULL_STRENGTH)
 
   stockfish = Stockfish(config.STOCKFISH_PATH)
 
   stockfish.set_skill_level(settings["skill_level"])
-  stockfish.set_depth(settings["depth"])
+  stockfish.set_depth(depth or settings["depth"])
   stockfish.set_fen_position(fen)
   
   best_move = stockfish.get_best_move()

@@ -523,3 +523,71 @@
     transform: scaleY(calc(var(--peak) * var(--peak-scale)));
   }
 }
+
+/* Plan status — the low-allowance warning and the upgrade prompt that
+   replaces it once a request has actually been refused. */
+.plan-status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0.75rem 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--secondary);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.plan-status.limit {
+  align-items: flex-start;
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  color: var(--foreground);
+}
+
+.plan-status-icon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--accent-violet);
+}
+
+.plan-status-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-status-body p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.plan-status-cta {
+  flex-shrink: 0;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.plan-status.limit .plan-status-cta {
+  display: inline-block;
+  margin-top: 0.375rem;
+}
+
+.plan-status-cta:hover {
+  text-decoration: underline;
+}
+
+.plan-status-close {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.plan-status-close:hover {
+  color: var(--foreground);
+}

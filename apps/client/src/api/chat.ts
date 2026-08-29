@@ -1,5 +1,5 @@
 import type { ChatRequest, ChatResponse, Message, StreamChunk } from '@/types'
-import { apiFetch, errorMessage } from '@/api/http'
+import { apiFetch, errorMessage, planLimitError } from '@/api/http'
 
 export interface StreamCallbacks {
   onThought?: (agent: string, content: string) => void;
@@ -79,7 +79,10 @@ export async function sendChatStream(
   })
 
   if (!response.ok) {
-    throw new Error(await errorMessage(response, `API error: ${response.status}`))
+    // A 402 means the month's allowance is gone, which the sidebar turns into
+    // an upgrade prompt rather than an error.
+    throw (await planLimitError(response)) ??
+      new Error(await errorMessage(response, `API error: ${response.status}`))
   }
 
   await consumeEventStream(response, callbacks)
@@ -107,7 +110,8 @@ export async function sendAudioChatStream(
   })
 
   if (!response.ok) {
-    throw new Error(await errorMessage(response, `API error: ${response.status}`))
+    throw (await planLimitError(response)) ??
+      new Error(await errorMessage(response, `API error: ${response.status}`))
   }
 
   await consumeEventStream(response, callbacks)

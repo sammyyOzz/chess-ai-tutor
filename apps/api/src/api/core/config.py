@@ -40,6 +40,41 @@ class Config(BaseSettings):
     DATABASE_URL: str
 
     # ================================
+    # PAYSTACK
+    # ================================
+    # Secret key from the Paystack dashboard (Settings -> API Keys & Webhooks).
+    # Blank disables billing: /billing/checkout returns 503 and everyone stays
+    # on the free plan.
+    PAYSTACK_SECRET_KEY: str = ""
+    PAYSTACK_BASE_URL: str = "https://api.paystack.co"
+    # Plan codes created on the Paystack account. Make them with
+    # `make paystack-plans`, which prints the two codes to paste here.
+    PAYSTACK_PLAN_CODE_MONTHLY: str = ""
+    PAYSTACK_PLAN_CODE_QUARTERLY: str = ""
+    # What the pricing page shows and what the plans are created with. Paystack
+    # only accepts a currency the account is enabled for — USD usually has to be
+    # requested separately, in which case switch this to NGN and set the amounts
+    # in kobo below.
+    PAYSTACK_CURRENCY: str = "USD"
+    # In the currency's smallest unit: 700 cents = $7, 1900 = $19.
+    PRO_MONTHLY_AMOUNT: int = 700
+    PRO_QUARTERLY_AMOUNT: int = 1900
+
+    # Where Paystack sends the browser back to after checkout. Must be a page
+    # this app serves; see apps/client/src/pages/billing/callback.tsx.
+    BILLING_CALLBACK_URL: str = "http://localhost:5173/billing/callback"
+
+    # ================================
+    # ADMIN ACCOUNT
+    # ================================
+    # Seeded on startup if it does not exist. The password is only ever set at
+    # creation, so changing it afterwards is not undone by the next restart.
+    # Blank ADMIN_EMAIL skips seeding entirely.
+    ADMIN_EMAIL: str = ""
+    ADMIN_USERNAME: str = ""
+    ADMIN_PASSWORD: str = ""
+
+    # ================================
     # CORS
     # ================================
     # Comma-separated list of browser origins allowed to call the API.

@@ -58,22 +58,31 @@ def compare_moves_service(fen: str, moves: list[str]) -> dict:
   return {"comparisons": results}
 
 
-def _reusable_prefix(cached_analysis: list[dict], moves: list[str]) -> int:
+def _reusable_prefix(cached_analysis: list[dict], moves: list[str], depth: int | None = None) -> int:
   """How many leading cached entries still describe this game.
 
   The cache is keyed by ply and only ever appended to, so a take-back leaves
   entries describing moves that are no longer played. If the player then tries
   a different line, the entry at that ply describes the wrong move entirely.
   Both cases show up as the cached move no longer matching the actual one.
+
+  An entry analysed shallower than we are asking for is dropped too, so a
+  player who upgrades to pro sees their whole game re-read at the deeper
+  setting rather than only their next few moves.
   """
   for i in range(min(len(cached_analysis), len(moves))):
-    if cached_analysis[i].get("move") != moves[i]:
+    entry = cached_analysis[i]
+    if entry.get("move") != moves[i]:
+      return i
+    if depth is not None and (entry.get("depth") or 0) < depth:
       return i
   return min(len(cached_analysis), len(moves))
 
 
-def analyze_game_history_service(moves: list[str], game_id: str = None) -> dict:
-  """Analyze each move in the game history and flag mistakes or blunders."""
+def analyze_game_history_service(moves: list[str], game_id: str = None, depth: int | None = None) -> dict:
+  """Analyze each move in the game history and flag mistakes or blunders.
+
+  `depth` is the plan's analysis depth; see api.services.entitlements."""
 
   cached_entries = []
 
@@ -82,7 +91,7 @@ def analyze_game_history_service(moves: list[str], game_id: str = None) -> dict:
     if cached:
       cached_entries = cached.get("analysis", [])
 
-  reusable = _reusable_prefix(cached_entries, moves)
+  reusable = _reusable_prefix(cached_entries, moves, depth)
   cached_analysis = cached_entries[:reusable]
   already_analyzed = len(cached_analysis)
   # Anything dropped was describing a line that is no longer on the board.
@@ -111,8 +120,8 @@ def analyze_game_history_service(moves: list[str], game_id: str = None) -> dict:
     })
 
   def evaluate_position(pos):
-    best_before = get_best_move_service(pos["fen_before"])
-    best_after = get_best_move_service(pos["fen_after"])
+    best_before = get_best_move_service(pos["fen_before"], depth=depth)
+    best_after = get_best_move_service(pos["fen_after"], depth=depth)
     return {
       "move": pos["move"],
       "best_before": best_before,
@@ -150,6 +159,8 @@ def analyze_game_history_service(moves: list[str], game_id: str = None) -> dict:
       "best_move": best_move,
       "classification": classification,
       "eval_loss": loss,
+      # Recorded so an upgrade can tell shallow entries from deep ones.
+      "depth": depth,
     })
 
   full_analysis = cached_analysis + new_analysis

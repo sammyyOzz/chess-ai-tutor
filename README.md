@@ -21,6 +21,9 @@ not vibes.
   good, inaccuracy, mistake or blunder, with accuracy and counts in the sidebar.
 - **Take moves back**, and pick up any saved game where you left it.
 
+Free accounts get the whole game and a monthly allowance of tutor messages;
+Pro lifts the limits. See [Plans](#plans) below.
+
 ## How it works
 
 Three agents behind a LangGraph state machine:
@@ -36,8 +39,9 @@ Everything else supports those three:
 ```
 apps/api/                 FastAPI backend
   src/api/agents/         The three agents, their prompts, and the graph
-  src/api/services/       Chess rules, Stockfish, blunder analysis, caching
-  src/api/api/routes/     auth, games, chat, analysis
+  src/api/services/       Chess rules, Stockfish, blunder analysis, caching,
+                          plan limits and Paystack billing
+  src/api/api/routes/     auth, games, chat, analysis, billing
   src/api/tasks/          Celery worker that analyses moves in the background
 apps/client/              React + Vite frontend
 notebooks/                Prototypes the agents grew out of
@@ -77,6 +81,34 @@ make run
 - API docs: http://localhost:8000/docs
 
 `make stop` shuts it down. `make drop-db` also deletes the database volume.
+
+An admin account is created on first startup from `ADMIN_EMAIL`,
+`ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env`. Admins bypass every plan limit.
+**Change `ADMIN_PASSWORD` before deploying** — it defaults to `password`.
+
+## Plans
+
+| | Free | Pro |
+| --- | --- | --- |
+| Games, all six strengths | Unlimited | Unlimited |
+| Hints, click-to-move, take-backs | Yes | Yes |
+| Tutor messages | 50 a month | Unlimited |
+| Voice turns | 5 a month | Unlimited |
+| Blunder detection | Yes | Yes, deeper search |
+| Saved games | 10 | Unlimited |
+
+Pro is **$7 a month** or **$19 a quarter**, charged through Paystack. Both plans
+use the same models and the same engine — what Pro buys is volume and depth on
+the parts that cost real money to serve.
+
+The limits live in one file, `apps/api/src/api/services/entitlements.py`, which
+is also what the pricing page reads, so the enforced numbers and the advertised
+ones cannot drift apart.
+
+Billing is off until `PAYSTACK_SECRET_KEY` is set: everyone stays on free and
+the pricing page says checkout is not switched on.
+[documentation/BILLING.md](documentation/BILLING.md) has the Paystack setup —
+creating the plans, the webhook, and what happens on a renewal or a cancel.
 
 Compose runs the development images: Vite's dev server and the API with
 `--reload`. Both Dockerfiles also have a production stage — the client's serves

@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useAuth } from '@/context/auth-context'
 import { createGame, deleteGame, listGames } from '@/api/game'
+import { PlanLimitError } from '@/api/http'
 import { SavedGame } from '@/types'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
@@ -68,7 +69,15 @@ function StartGame() {
         toast.error('Failed to create game')
       }
     } catch (error) {
-      toast.error('Failed to create game')
+      if (error instanceof PlanLimitError) {
+        // The player has games to delete or a plan to upgrade — either way
+        // there is something to do, so say what.
+        toast.error(error.message, {
+          action: { label: 'See Pro', onClick: () => navigate('/pricing') },
+        })
+      } else {
+        toast.error('Failed to create game')
+      }
     } finally {
       setIsCreating(false)
     }

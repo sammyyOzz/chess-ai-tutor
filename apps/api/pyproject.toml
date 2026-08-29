@@ -30,12 +30,13 @@ dependencies = [
     "python-jose[cryptography]>=3.5.0",
     # Verifies the Google ID token the browser sends to /auth/google.
     "google-auth>=2.38.0",
+    # Talks to Paystack.
+    "httpx>=0.28.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3.0",
-    "httpx>=0.28.0",
     # watchmedo restarts the celery worker on a code change; celery dropped its
     # own --autoreload in 4.0.
     "watchdog[watchmedo]>=6.0.0",

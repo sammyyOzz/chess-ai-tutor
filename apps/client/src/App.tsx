@@ -7,6 +7,8 @@ import GamePage from "@/pages/game";
 import { ChessProvider } from "./context/chess-context";
 import StartGame from "./pages/game/start-game";
 import LandingPage from "./pages/landing";
+import PricingPage from "./pages/pricing";
+import BillingCallbackPage from "./pages/billing/callback";
 
 function App() {
   return (
@@ -33,9 +35,14 @@ function App() {
             <Route path="/game" element={<StartGame />} />
             <Route path="/game/:id" element={<GamePage />} />
           </Route>
+
+          {/* Paystack sends the browser here, so it must be behind the guard:
+              the reference can only be verified as the account that paid. */}
+          <Route path="/billing/callback" element={<BillingCallbackPage />} />
         </Route>
 
         <Route path="/" element={<LandingPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
       </Routes>
     </BrowserRouter>
   );
