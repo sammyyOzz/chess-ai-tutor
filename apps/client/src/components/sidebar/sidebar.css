@@ -475,7 +475,7 @@
 @media (max-width: 1023px) {
   .sidebar {
     position: fixed;
-    top: 75px;
+    top: 64px;
     right: 0;
     bottom: 0;
     z-index: 40;
@@ -537,6 +537,11 @@
   background: var(--secondary);
   font-size: 0.8125rem;
   color: var(--muted-foreground);
+}
+
+.plan-status.low {
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  color: var(--foreground);
 }
 
 .plan-status.limit {

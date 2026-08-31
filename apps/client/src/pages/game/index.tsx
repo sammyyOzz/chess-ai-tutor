@@ -116,7 +116,7 @@ function GamePage() {
   return (
     <GameLayout>
       <div
-        className="flex min-h-[calc(100vh-75px)] flex-col lg:h-[calc(100vh-75px)] lg:min-h-0 lg:flex-row lg:overflow-hidden"
+        className="flex min-h-[calc(100vh-64px)] flex-col lg:h-[calc(100vh-64px)] lg:min-h-0 lg:flex-row lg:overflow-hidden"
         style={{
           background:
             'radial-gradient(120% 80% at 50% 0%, #0a1524 0%, #050c14 55%, #03080e 100%)',
