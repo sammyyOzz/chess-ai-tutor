@@ -481,29 +481,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  // Wait for the animation to complete
-  const waitForAnimation = useCallback(async () => {
-    return new Promise<void>((resolve) => {
-      const checkInterval = setInterval(() => {
-        setDisplayedContent(current => {
-          setStreamingContent(currentStreaming => {
-            if (current.length >= currentStreaming.length) {
-              clearInterval(checkInterval)
-              resolve()
-            }
-            return currentStreaming
-          })
-          return current
-        })
-      }, 50)
-      // Timeout after 3 seconds to prevent hanging
-      setTimeout(() => {
-        clearInterval(checkInterval)
-        resolve()
-      }, 3000)
-    })
-  }, [])
-
   const sendMessage = async (content: string) => {
     const text = content.trim()
     if (!text || loading) return
@@ -536,7 +513,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
             ])
           },
           onChunk: (chunk: string) => {
-            setStreamingContent(prev => prev + chunk)
+            /* Straight to the visible text: these arrive as the model writes
+               them, so re-pacing them through the typewriter would only put
+               the reply behind an animation it no longer needs. That effect
+               stays for the opening greeting, which has no stream of its own. */
+            setDisplayedContent(prev => prev + chunk)
           },
           onFinal: (response: ChatResponse) => {
             finalResponseRef.current = response
@@ -546,8 +527,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
           },
         }
       )
-
-      await waitForAnimation()
 
       const responseData: ChatResponse | null = finalResponseRef.current
       if (responseData) {
@@ -604,7 +583,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
             ])
           },
           onChunk: (chunk: string) => {
-            setStreamingContent(prev => prev + chunk)
+            /* Straight to the visible text: these arrive as the model writes
+               them, so re-pacing them through the typewriter would only put
+               the reply behind an animation it no longer needs. That effect
+               stays for the opening greeting, which has no stream of its own. */
+            setDisplayedContent(prev => prev + chunk)
           },
           onFinal: (response: ChatResponse) => {
             finalResponseRef.current = response
@@ -621,8 +604,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         ? [...messages, { role: 'user', content: transcriptionText } as Message]
         : [...messages]
       setMessages(updatedMessages)
-
-      await waitForAnimation()
 
       const responseData: ChatResponse | null = finalResponseRef.current
       if (responseData) {

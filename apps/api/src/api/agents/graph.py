@@ -46,29 +46,37 @@ class State(BaseModel):
 
 # ===== Edges =====
 
-def move_agent_tool_edge(state) -> str:
-  """Decide whether to continue or end"""
+def _plan_is_only(state, agent_name: str) -> bool:
+  """Whether the orchestrator's plan named this agent and nobody else.
 
-  if state.move_agent.final_answer:
-    return "end"
-  elif state.move_agent.iteration > 2:
-    return "end"
+  When it did, the agent that just answered was the whole plan, and handing
+  control back would only be asking the orchestrator to agree that the work is
+  finished — a round trip whose answer is already known. A plan with more steps
+  in it still needs the orchestrator to decide what comes next.
+  """
+  plan = state.orchestrator_agent.plan
+  return len(plan) == 1 and plan[0].agent == agent_name
+
+
+def move_agent_tool_edge(state) -> str:
+  """Decide whether to call tools, hand back, or finish"""
+
+  if state.move_agent.final_answer or state.move_agent.iteration > 2:
+    return "done" if _plan_is_only(state, "move_agent") else "orchestrator"
   elif len(state.move_agent.tool_calls) > 0:
     return "tools"
   else:
-    return "end"
+    return "orchestrator"
 
 def tutor_agent_tool_edge(state) -> str:
-  """Decide whether to continue or end"""
+  """Decide whether to call tools, hand back, or finish"""
 
-  if state.tutor_agent.final_answer:
-    return "end"
-  elif state.tutor_agent.iteration > 2:
-    return "end"
+  if state.tutor_agent.final_answer or state.tutor_agent.iteration > 2:
+    return "done" if _plan_is_only(state, "tutor_agent") else "orchestrator"
   elif len(state.tutor_agent.tool_calls) > 0:
     return "tools"
   else:
-    return "end"
+    return "orchestrator"
 
 def orchestrator_agent_edge(state):
   if state.from_square and state.to_square:
@@ -127,7 +135,8 @@ workflow.add_conditional_edges(
   move_agent_tool_edge,
   {
     "tools": "move_agent_tool_node",
-    "end": "orchestrator_agent"
+    "orchestrator": "orchestrator_agent",
+    "done": END
   },
 )
 
@@ -136,7 +145,8 @@ workflow.add_conditional_edges(
   tutor_agent_tool_edge,
   {
     "tools": "tutor_agent_tool_node",
-    "end": "orchestrator_agent"
+    "orchestrator": "orchestrator_agent",
+    "done": END
   },
 )
 
@@ -192,7 +202,7 @@ def run_agents(query: str, game_state_fen: str, game_history: list[str]) -> dict
 
   return {
     "from_square": result.get("from_square", ""),
-    "to_square": result.get("tutor_answer", ""),
+    "to_square": result.get("to_square", ""),
     "move_error": result.get("move_error", ""),
     "tutor_answer": result.get("tutor_answer", ""),
     "main_answer": result.get("main_answer", ""),
@@ -266,15 +276,33 @@ def run_agents_streaming(
     "main_answer": ""
   }
 
-  for event in graph.stream(initial_state, stream_mode="updates"):
+  # "custom" carries the tutor's answer tokens as they are generated; "updates"
+  # carries the per-node state changes the thoughts are built from. Asking for
+  # both makes each event arrive tagged with which one it is.
+  # Whether the reply already reached the client as it was written, so the
+  # tail below knows not to send it a second time.
+  streamed_answer = False
+
+  for mode, event in graph.stream(initial_state, stream_mode=["updates", "custom"]):
+    if mode == "custom":
+      if event.get("type") == "content":
+        streamed_answer = True
+      yield event
+      continue
+
     for node_name, node_data in event.items():
+      # Whichever node produced a piece of the reply, keep it. The node that
+      # finalises owns the wording, so it is the one that wrote main_answer.
+      for key in accumulated_state:
+        if key in node_data:
+          accumulated_state[key] = node_data[key]
+
       if node_name == "orchestrator_agent":
         orchestrator_data = node_data.get("orchestrator_agent", {})
         next_agent = orchestrator_data.get("next_agent", "")
         final_answer = orchestrator_data.get("final_answer", False)
 
         if final_answer:
-          accumulated_state["main_answer"] = node_data.get("main_answer", "")
           yield {
             "type": "thought",
             "agent": "orchestrator_agent",
@@ -315,9 +343,6 @@ def run_agents_streaming(
             "content": f"Using tools: {', '.join(tool_names)}..."
           }
         elif final_answer:
-          accumulated_state["from_square"] = node_data.get("from_square", "")
-          accumulated_state["to_square"] = node_data.get("to_square", "")
-          accumulated_state["move_error"] = node_data.get("move_error", "")
           yield {
             "type": "thought",
             "agent": "move_agent",
@@ -343,7 +368,6 @@ def run_agents_streaming(
             "content": f"Using tools: {', '.join(tool_names)}..."
           }
         elif final_answer:
-          accumulated_state["tutor_answer"] = node_data.get("tutor_answer", "")
           yield {
             "type": "thought",
             "agent": "tutor_agent",
@@ -370,17 +394,15 @@ def run_agents_streaming(
           "content": "Retrieving analysis..."
         }
 
-  # After graph completes, stream the final answer character by character
-  # to simulate natural typing/streaming effect
-  final_answer = accumulated_state["main_answer"]
-  if final_answer:
-    chunk_size = 5
-    for i in range(0, len(final_answer), chunk_size):
-      chunk = final_answer[i:i+chunk_size]
-      yield {
-        "type": "content",
-        "chunk": chunk
-      }
+  # The tutor's answer has already gone out token by token on the custom
+  # channel. Anything else — a move confirmation, a refusal — is a sentence
+  # that no one waited on, so it goes out whole rather than being replayed as
+  # a typing animation.
+  if accumulated_state["main_answer"] and not streamed_answer:
+    yield {
+      "type": "content",
+      "chunk": accumulated_state["main_answer"]
+    }
 
   yield {
     "type": "final",

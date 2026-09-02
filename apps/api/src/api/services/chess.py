@@ -1,4 +1,5 @@
 import chess
+import threading
 from stockfish import Stockfish
 from api.core.config import config
 
@@ -59,25 +60,66 @@ DEFAULT_DIFFICULTY = "club"
 FULL_STRENGTH = DIFFICULTY_LEVELS["grandmaster"]
 
 
-def get_best_move_service(fen: str, difficulty: str | None = None, depth: int | None = None) -> dict:
-  """Get the best move for the current board position using Stockfish. Returns the best move in UCI format, the evaluation of the position, and the top 3 moves with their evaluations.
+# Starting an engine means spawning a subprocess and walking the UCI handshake,
+# which dwarfs a shallow search. Analysing a game asks for dozens of positions
+# at once, so each thread keeps its own engine and reuses it. Thread-local
+# rather than shared because a Stockfish object is one stdin/stdout pipe and
+# two threads interleaving commands on it would read each other's output; the
+# callers are FastAPI's threadpool and the pool in api.services.analysis, both
+# bounded, so the number of engines is too.
+_local = threading.local()
+
+
+def _engine() -> Stockfish:
+  engine = getattr(_local, "engine", None)
+  if engine is None:
+    engine = Stockfish(config.STOCKFISH_PATH)
+    _local.engine = engine
+  return engine
+
+
+def get_best_move_service(
+  fen: str,
+  difficulty: str | None = None,
+  depth: int | None = None,
+  top_n: int = 3,
+) -> dict:
+  """Get the best move for the current board position using Stockfish. Returns the best move in UCI format, the evaluation of the position, and the top N moves with their evaluations.
 
   `difficulty` weakens the engine for gameplay; omit it for analysis.
   `depth` overrides how far the search runs, which is how the free and pro
-  plans get shallower and deeper move analysis from the same engine."""
+  plans get shallower and deeper move analysis from the same engine.
+  `top_n` is how many ranked alternatives to return; 0 skips that search
+  entirely, for callers that only read `best_move` and `evaluation`."""
 
   settings = DIFFICULTY_LEVELS.get(difficulty or "", FULL_STRENGTH)
 
-  stockfish = Stockfish(config.STOCKFISH_PATH)
+  stockfish = _engine()
 
+  # The engine is reused, so every setting has to be reasserted rather than
+  # relying on the state a previous caller left behind. The transposition table
+  # counts as state too: set_fen_position stopped sending `ucinewgame` in
+  # stockfish 5.2.0, so without this an engine would carry the previous
+  # position's table into this search and the result would depend on whatever
+  # that thread happened to analyse first.
+  stockfish.send_ucinewgame_command()
   stockfish.set_skill_level(settings["skill_level"])
   stockfish.set_depth(depth or settings["depth"])
   stockfish.set_fen_position(fen)
-  
+
+  # Three `go` commands, which looks like two too many — get_top_moves alone
+  # reports the best move and its score. It is not: each search reuses the
+  # transposition table the previous one filled, so the evaluation lands closer
+  # to the truth than a single cold search at this depth would. Collapsing them
+  # measurably degraded blunder classification (22/40 vs 29/40 against a
+  # depth-18 reference on a 40-ply game), so the repetition stays and the depth
+  # setting remains the knob for accuracy.
   best_move = stockfish.get_best_move()
   evaluation = stockfish.get_evaluation()
-  top_moves = stockfish.get_top_moves(3)
-  
+  # The ranked alternatives are a third search, and the move classifier never
+  # reads them.
+  top_moves = stockfish.get_top_moves(top_n) if top_n else []
+
   return {
     "best_move": best_move,        # e.g. "e2e4"
     "evaluation": evaluation,       # e.g. {"type": "cp", "value": 32}

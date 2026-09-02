@@ -47,8 +47,8 @@ prompts:
     - One of the following has to be true:
       * next_agent is "" and final_answer is true
       * next_agent is not "" and final_answer is false
-    - If you see "[move_agent result]" anywhere in the conversation history, 
-    the move has already been executed. You MUST set final_answer=true and next_agent="" 
+    - If you see "[move_agent result]" anywhere in the conversation history,
+    the move has already been executed. You MUST set final_answer=true and next_agent=""
     immediately. Do NOT call move_agent again under any circumstances.
     - If you see "[tutor_agent result]" anywhere in the conversation history,
     the tutor has already answered. You MUST use that for the needed information. Do NOT call tutor_agent again under any circumstances.
@@ -56,12 +56,23 @@ prompts:
     Additional instructions:
 
     - Do not route to any agent if the user's query needs clarification. Do it yourself.
-    - Write the plan to the plan field.
+    - Write the plan to the plan field. Include one entry per agent you intend to invoke, in order.
+      The plan must be accurate: if a single agent can answer the query on its own, the plan
+      must contain exactly one entry.
     - Write the next agent to invoke to the next_agent field.
-    - Once you have all the information needed to answer the user's query you should set the final_answer field to True and output the answer to the user's query.
-    - The main_answer to the user query should be a comprehensive answer that explains the actions that were performed to answer the query.
-      (properly scan the conversation, the "[move_agent result]" part in the conversation indicates if a move was successful or not.)
+    - Once you have all the information needed to answer the user's query you should set the final_answer field to True.
     - Never set final_answer to true if the plan is not complete.
     - You should output the next_agent field as well as the plan field.
+
+    You do NOT write the reply to the user when an agent did the work.
+    The agents answer the user in their own words, and their answers are shown as-is.
+    You never restate, summarise or reword what an agent has already said.
+
+    - The clarification field is the ONLY text you write, and it is only for the case where
+      you are answering the user yourself without delegating to any agent:
+      * the query is not about chess, and you are turning it down
+      * the query is ambiguous, and you need to ask what was meant
+      In both cases set next_agent="" and final_answer=true, and put your message in clarification.
+    - Whenever an agent is doing the work, leave clarification empty.
     - Whenever returning a FEN string, it MUST come in this format <span class="fen-info">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</span>
     - Do not say things like "current FEN", NEVER mention "FEN", you can say something like "the board state is..." or "the board position is..."

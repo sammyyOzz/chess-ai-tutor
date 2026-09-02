@@ -8,25 +8,27 @@ def compare_moves_service(fen: str, moves: list[str]) -> dict:
   """Compare multiple moves and rank them by engine evaluation."""
 
   board = chess.Board(fen)
-  results = []
 
+  # Resolve the position each move leads to up front; the engine calls that
+  # follow are independent, so they run together rather than one at a time.
+  # This is the comparison the tutor asks for mid-conversation, so its latency
+  # is felt directly.
+  candidates = []
   for uci in moves:
     try:
       move = chess.Move.from_uci(uci)
       if move not in board.legal_moves:
-        results.append({
-          "move": uci,
-          "legal": False,
-          "evaluation": None,
-          "mate": None,
-        })
+        candidates.append({"move": uci, "fen_after": None, "error": None})
         continue
-
       board.push(move)
-      fen_after = board.fen()
+      candidates.append({"move": uci, "fen_after": board.fen(), "error": None})
       board.pop()
+    except Exception as e:
+      candidates.append({"move": uci, "fen_after": None, "error": str(e)})
 
-      analysis = get_best_move_service(fen_after)
+  def evaluate(candidate):
+    try:
+      analysis = get_best_move_service(candidate["fen_after"])
       evaluation = analysis.get("evaluation", {})
 
       # Flip the evaluation since get_best_move_service evaluates from the opponent's perspective
@@ -34,21 +36,44 @@ def compare_moves_service(fen: str, moves: list[str]) -> dict:
       if evaluation.get("type") == "cp" and cp is not None:
         cp = -cp
 
-      results.append({
-        "move": uci,
+      return {
+        "move": candidate["move"],
         "legal": True,
         "evaluation": cp,
         "mate": -evaluation.get("value") if evaluation.get("type") == "mate" else None,
-      })
-
+      }
     except Exception as e:
-      results.append({
-        "move": uci,
+      return {
+        "move": candidate["move"],
         "legal": False,
         "evaluation": None,
         "mate": None,
         "error": str(e)
-      })
+      }
+
+  legal = [c for c in candidates if c["fen_after"] is not None]
+  evaluated = {}
+  if legal:
+    with ThreadPoolExecutor(max_workers=8) as executor:
+      futures = {executor.submit(evaluate, c): c for c in legal}
+      for future in as_completed(futures):
+        result = future.result()
+        evaluated[result["move"]] = result
+
+  results = []
+  for candidate in candidates:
+    if candidate["fen_after"] is None:
+      entry = {
+        "move": candidate["move"],
+        "legal": False,
+        "evaluation": None,
+        "mate": None,
+      }
+      if candidate["error"] is not None:
+        entry["error"] = candidate["error"]
+      results.append(entry)
+    else:
+      results.append(evaluated[candidate["move"]])
 
   results.sort(key=lambda x: (
     x["evaluation"] is None,
@@ -107,41 +132,41 @@ def analyze_game_history_service(moves: list[str], game_id: str = None, depth: i
   for i in range(already_analyzed):
     board.push(chess.Move.from_uci(moves[i]))
 
+  # The position a move leads to is the position the next move starts from, so
+  # a run of N moves touches N+1 distinct positions rather than 2N. Collect
+  # them once, in order, and let each move read the pair it needs.
   positions = []
+  fens = [board.fen()]
   for move_uci in moves[already_analyzed:]:
-    fen_before = board.fen()
     move = chess.Move.from_uci(move_uci)
     board.push(move)
-    fen_after = board.fen()
+    fens.append(board.fen())
     positions.append({
       "move": move_uci,
-      "fen_before": fen_before,
-      "fen_after": fen_after,
+      "fen_before": fens[-2],
+      "fen_after": fens[-1],
     })
 
-  def evaluate_position(pos):
-    best_before = get_best_move_service(pos["fen_before"], depth=depth)
-    best_after = get_best_move_service(pos["fen_after"], depth=depth)
-    return {
-      "move": pos["move"],
-      "best_before": best_before,
-      "best_after": best_after,
-    }
+  def evaluate_position(fen):
+    # Classification reads only the best move and its score, so the ranked
+    # alternatives are a search this path can skip.
+    return fen, get_best_move_service(fen, depth=depth, top_n=0)
 
   evaluations = {}
   if positions:
     with ThreadPoolExecutor(max_workers=8) as executor:
-      futures = {executor.submit(evaluate_position, pos): pos for pos in positions}
+      futures = [executor.submit(evaluate_position, fen) for fen in fens]
       for future in as_completed(futures):
-        result = future.result()
-        evaluations[result["move"]] = result
+        fen, result = future.result()
+        evaluations[fen] = result
 
   new_analysis = []
   for pos in positions:
-    ev = evaluations[pos["move"]]
-    best_move = ev["best_before"].get("best_move")
-    best_eval = ev["best_before"].get("evaluation", {}).get("value", 0)
-    eval_after = ev["best_after"].get("evaluation", {}).get("value", 0)
+    before = evaluations[pos["fen_before"]]
+    after = evaluations[pos["fen_after"]]
+    best_move = before.get("best_move")
+    best_eval = before.get("evaluation", {}).get("value", 0)
+    eval_after = after.get("evaluation", {}).get("value", 0)
     eval_after_flipped = -eval_after
     loss = eval_after_flipped - best_eval
 
