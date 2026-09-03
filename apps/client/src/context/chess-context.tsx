@@ -360,6 +360,22 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  /* The provider spans every game — it wraps both routes and never unmounts on
+     a navigation — so the chat has to be cleared by hand when the player moves
+     to a different game, or the last game's conversation carries over into it.
+     Back to the greeting rather than to nothing, since the opening animation
+     only ever runs once per mount. */
+  const resetConversation = () => {
+    setMessages([INITIAL_MESSAGE])
+    setStreamingContent('')
+    setDisplayedContent('')
+    setThoughtProcess([])
+    setPlanLimit(null)
+    setIsInitialMessageAnimating(false)
+    finalResponseRef.current = null
+    transcriptionRef.current = ''
+  }
+
   const resetGame = () => {
     game.reset()
     setChessPosition(game.fen())
@@ -629,10 +645,15 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   }
 
   const handleGameIdChange = (id: string) => {
-    // Only a different game starts the engine's failure count over. A resync
-    // restores the same game, and must not clear the count that triggered it.
+    // Only a different game starts the engine's failure count over, and only a
+    // different game gets a fresh conversation. A resync restores the same
+    // game: it must not clear the count that triggered it, nor throw away the
+    // chat the player is in the middle of.
     if (id !== gameId) {
       engineSaveFailuresRef.current = 0
+      // Skipped for the first game of the session, which has no conversation to
+      // carry over and whose greeting is still being typed out.
+      if (gameId) resetConversation()
     }
     setGameId(id)
   }
