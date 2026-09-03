@@ -1,0 +1,27 @@
+# Caddy gets a free HTTPS certificate for every domain named below, renews it
+# on its own, and redirects http to https. The names on the left must be the
+# domains you pointed at this server; everything to the right of reverse_proxy
+# is a compose service name and stays as it is.
+#
+# Replace example.com with your domain (four places), then:
+#   docker compose -f docker-compose.prod.yml restart caddy
+
+{
+	# Let's Encrypt emails this address if a renewal ever fails.
+	email you@example.com
+}
+
+# The app players use.
+example.com, www.example.com {
+	reverse_proxy client:80
+}
+
+# The API. Streaming (the tutor's replies) works without extra configuration.
+api.example.com {
+	reverse_proxy api:8000
+}
+
+# The operations panel.
+admin.example.com {
+	reverse_proxy admin:80
+}

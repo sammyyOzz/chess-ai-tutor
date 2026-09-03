@@ -140,6 +140,14 @@ the pricing page says checkout is not switched on.
 [documentation/BILLING.md](documentation/BILLING.md) has the Paystack setup —
 creating the plans, the webhook, and what happens on a renewal or a cancel.
 
+## Deploying
+
+[documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md) takes it from a
+clean server to a live site: a $5 VPS, the Namecheap DNS records, HTTPS,
+backups, and how to ship a change afterwards. It runs
+[`docker-compose.prod.yml`](docker-compose.prod.yml) and the
+[`Caddyfile`](Caddyfile), both in the repo root.
+
 Compose runs the development images: Vite's dev server and the API with
 `--reload`. All three Dockerfiles also have a production stage — the two
 frontends serve their built assets from nginx, and the API's ships runtime
