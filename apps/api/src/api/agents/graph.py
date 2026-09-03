@@ -61,8 +61,13 @@ def _plan_is_only(state, agent_name: str) -> bool:
 def move_agent_tool_edge(state) -> str:
   """Decide whether to call tools, hand back, or finish"""
 
-  if state.move_agent.final_answer or state.move_agent.iteration > 2:
+  if state.move_agent.final_answer:
     return "done" if _plan_is_only(state, "move_agent") else "orchestrator"
+  elif state.move_agent.iteration > 2:
+    # Out of iterations without an answer: the agent has written nothing for
+    # the user, so ending here would finish the run with nothing to say. The
+    # orchestrator gets the last word instead.
+    return "orchestrator"
   elif len(state.move_agent.tool_calls) > 0:
     return "tools"
   else:
@@ -71,8 +76,11 @@ def move_agent_tool_edge(state) -> str:
 def tutor_agent_tool_edge(state) -> str:
   """Decide whether to call tools, hand back, or finish"""
 
-  if state.tutor_agent.final_answer or state.tutor_agent.iteration > 2:
+  if state.tutor_agent.final_answer:
     return "done" if _plan_is_only(state, "tutor_agent") else "orchestrator"
+  elif state.tutor_agent.iteration > 2:
+    # See move_agent_tool_edge: the iteration cap is not an answer.
+    return "orchestrator"
   elif len(state.tutor_agent.tool_calls) > 0:
     return "tools"
   else:
@@ -279,14 +287,14 @@ def run_agents_streaming(
   # "custom" carries the tutor's answer tokens as they are generated; "updates"
   # carries the per-node state changes the thoughts are built from. Asking for
   # both makes each event arrive tagged with which one it is.
-  # Whether the reply already reached the client as it was written, so the
-  # tail below knows not to send it a second time.
-  streamed_answer = False
+  # What already reached the client as it was written, so the tail below knows
+  # what the user has read and does not send it a second time.
+  streamed_parts = []
 
   for mode, event in graph.stream(initial_state, stream_mode=["updates", "custom"]):
     if mode == "custom":
       if event.get("type") == "content":
-        streamed_answer = True
+        streamed_parts.append(event.get("chunk", ""))
       yield event
       continue
 
@@ -398,10 +406,23 @@ def run_agents_streaming(
   # channel. Anything else — a move confirmation, a refusal — is a sentence
   # that no one waited on, so it goes out whole rather than being replayed as
   # a typing animation.
-  if accumulated_state["main_answer"] and not streamed_answer:
+  #
+  # An agent that finishes after the tutor (the move its advice asked for)
+  # writes its own main_answer over the tutor's. Appending rather than
+  # replacing keeps the final answer equal to what the user actually read —
+  # the client renders main_answer as the message, so replacing it would erase
+  # the analysis they just watched arrive.
+  streamed_text = "".join(streamed_parts)
+  main_answer = accumulated_state["main_answer"]
+
+  if not main_answer:
+    accumulated_state["main_answer"] = streamed_text
+  elif main_answer != streamed_text:
+    addition = f"\n\n{main_answer}" if streamed_text else main_answer
+    accumulated_state["main_answer"] = streamed_text + addition
     yield {
       "type": "content",
-      "chunk": accumulated_state["main_answer"]
+      "chunk": addition
     }
 
   yield {

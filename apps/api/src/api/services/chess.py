@@ -78,6 +78,19 @@ def _engine() -> Stockfish:
   return engine
 
 
+def _discard_engine() -> None:
+  """Drop this thread's engine after a failed command.
+
+  A command that raises part-way leaves the engine in an unknown state — the
+  process may be dead, or the reply to the command that failed may still be
+  sitting unread in the pipe, where the next call would read it as its own
+  result. The thread would then be stuck with a broken engine for the life of
+  the process, which for a pooled worker thread means every later request it
+  serves. Starting over costs one subprocess launch.
+  """
+  _local.engine = None
+
+
 def get_best_move_service(
   fen: str,
   difficulty: str | None = None,
@@ -102,23 +115,27 @@ def get_best_move_service(
   # stockfish 5.2.0, so without this an engine would carry the previous
   # position's table into this search and the result would depend on whatever
   # that thread happened to analyse first.
-  stockfish.send_ucinewgame_command()
-  stockfish.set_skill_level(settings["skill_level"])
-  stockfish.set_depth(depth or settings["depth"])
-  stockfish.set_fen_position(fen)
+  try:
+    stockfish.send_ucinewgame_command()
+    stockfish.set_skill_level(settings["skill_level"])
+    stockfish.set_depth(depth or settings["depth"])
+    stockfish.set_fen_position(fen)
 
-  # Three `go` commands, which looks like two too many — get_top_moves alone
-  # reports the best move and its score. It is not: each search reuses the
-  # transposition table the previous one filled, so the evaluation lands closer
-  # to the truth than a single cold search at this depth would. Collapsing them
-  # measurably degraded blunder classification (22/40 vs 29/40 against a
-  # depth-18 reference on a 40-ply game), so the repetition stays and the depth
-  # setting remains the knob for accuracy.
-  best_move = stockfish.get_best_move()
-  evaluation = stockfish.get_evaluation()
-  # The ranked alternatives are a third search, and the move classifier never
-  # reads them.
-  top_moves = stockfish.get_top_moves(top_n) if top_n else []
+    # Three `go` commands, which looks like two too many — get_top_moves alone
+    # reports the best move and its score. It is not: each search reuses the
+    # transposition table the previous one filled, so the evaluation lands closer
+    # to the truth than a single cold search at this depth would. Collapsing them
+    # measurably degraded blunder classification (22/40 vs 29/40 against a
+    # depth-18 reference on a 40-ply game), so the repetition stays and the depth
+    # setting remains the knob for accuracy.
+    best_move = stockfish.get_best_move()
+    evaluation = stockfish.get_evaluation()
+    # The ranked alternatives are a third search, and the move classifier never
+    # reads them.
+    top_moves = stockfish.get_top_moves(top_n) if top_n else []
+  except Exception:
+    _discard_engine()
+    raise
 
   return {
     "best_move": best_move,        # e.g. "e2e4"

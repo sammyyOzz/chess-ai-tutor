@@ -112,8 +112,16 @@ def move_agent(state) -> dict:
   }
 
   # The reply the user reads, in the words of the agent that did the work.
+  # move_message is optional in the schema, so a model that fills only the
+  # squares would otherwise leave the user with a blank reply after a move
+  # that was actually played.
   if response.final_answer:
-    update["main_answer"] = response.move_error or response.move_message
+    fallback = (
+      f"Played {response.from_square} to {response.to_square}."
+      if response.from_square and response.to_square
+      else ""
+    )
+    update["main_answer"] = response.move_error or response.move_message or fallback
 
   return update
 
