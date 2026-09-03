@@ -41,9 +41,10 @@ apps/api/                 FastAPI backend
   src/api/agents/         The three agents, their prompts, and the graph
   src/api/services/       Chess rules, Stockfish, blunder analysis, caching,
                           plan limits and Paystack billing
-  src/api/api/routes/     auth, games, chat, analysis, billing
+  src/api/api/routes/     auth, games, chat, analysis, billing, admin
   src/api/tasks/          Celery worker that analyses moves in the background
-apps/client/              React + Vite frontend
+apps/client/              React + Vite frontend players use
+apps/admin/               React + Vite operations panel (same stack, own app)
 notebooks/                Prototypes the agents grew out of
 ```
 
@@ -78,6 +79,7 @@ make run
 ```
 
 - App: http://localhost:5173
+- Admin: http://localhost:5174
 - API docs: http://localhost:8000/docs
 
 `make stop` shuts it down. `make drop-db` also deletes the database volume.
@@ -85,6 +87,34 @@ make run
 An admin account is created on first startup from `ADMIN_EMAIL`,
 `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env`. Admins bypass every plan limit.
 **Change `ADMIN_PASSWORD` before deploying** — it defaults to `password`.
+
+## The admin panel
+
+`apps/admin` is a separate React app on port 5174, built on the same stack as
+the client. It signs in with the admin account's email and password through the
+ordinary `/auth/login`, then requires the admin role — there is no sign-up, and
+a player's own credentials are refused. Every route it reads lives under
+`/api/v1/admin` and is guarded by `get_current_admin`.
+
+- **Dashboard** — MRR, users, paying subscribers, games, revenue and this
+  month's tutor usage, with daily trends and all-time breakdowns.
+- **Users** — search, filter and sort every account; open one to see its
+  subscription, its live allowance counters, its games and its payments, and to
+  disable it, change its role, or grant and revoke Pro by hand.
+- **Games** — every game with its derived result, filterable by status,
+  difficulty and player; open one to step through the moves on a board.
+- **Revenue** — every Paystack transaction, with the totals reflecting whatever
+  filter produced them.
+- **System** — whether Postgres, Redis, the Celery workers and Stockfish are
+  answering, which integrations are configured, and the plan limits and
+  difficulty ladder read live from the API.
+
+Two things it needs from `.env`, both already in `env.example`:
+
+- `ADMIN_EMAIL` must be set, or no admin account exists and nobody can sign in.
+- `CORS_ORIGINS` must include `http://localhost:5174` (or the deployed admin
+  origin) — the admin is a different origin from the client and the API rejects
+  it otherwise.
 
 ## Plans
 
@@ -111,8 +141,9 @@ the pricing page says checkout is not switched on.
 creating the plans, the webhook, and what happens on a renewal or a cancel.
 
 Compose runs the development images: Vite's dev server and the API with
-`--reload`. Both Dockerfiles also have a production stage — the client's serves
-the built assets from nginx, and the API's ships runtime dependencies only:
+`--reload`. All three Dockerfiles also have a production stage — the two
+frontends serve their built assets from nginx, and the API's ships runtime
+dependencies only:
 
 ```bash
 docker build -f apps/api/Dockerfile --target production -t chess-api .
@@ -121,11 +152,15 @@ docker build apps/client --target production \
   --build-arg VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com \
   --build-arg VITE_SITE_URL=https://your-site \
   -t chess-client .
+docker build apps/admin --target production \
+  --build-arg VITE_API_URL=https://your-api/api/v1 \
+  -t chess-admin .
 ```
 
 `VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID` and `VITE_SITE_URL` are build arguments
-for the client because Vite inlines them into the bundle; they cannot be
-supplied at run time.
+for the frontends because Vite inlines them into the bundle; they cannot be
+supplied at run time. The admin only needs `VITE_API_URL` — it has no Google
+sign-in and nothing to put in a link preview.
 
 `VITE_SITE_URL` is the public origin of the frontend, with no trailing slash. It
 is baked into the canonical URL, the Open Graph and Twitter link-preview tags

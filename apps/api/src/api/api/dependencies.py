@@ -23,3 +23,17 @@ def get_current_user(
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
   return user
+
+def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
+  """The signed-in user, but only if they are an admin.
+
+  403 rather than 401: the token is valid, the account simply is not allowed
+  here. The admin app relies on the distinction — a 401 sends it back to the
+  login page, while this tells the operator their own account is the problem.
+  """
+  if not current_user.is_admin:
+    raise HTTPException(
+      status_code=status.HTTP_403_FORBIDDEN,
+      detail="This account is not an admin.",
+    )
+  return current_user

@@ -10,6 +10,7 @@ from api.api.routes.game import game_router
 from api.api.routes.analysis import analysis_router
 from api.api.routes.chat import chat_router
 from api.api.routes.auth import auth_router
+from api.api.routes.admin import admin_router
 from api.api.routes.billing import billing_router
 from api.api.routes.health import health_router
 from api.core.config import config
@@ -54,5 +55,6 @@ app.include_router(analysis_router, prefix="/api/v1")
 app.include_router(chat_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(billing_router, prefix="/api/v1")
+app.include_router(admin_router, prefix="/api/v1")
 # Unprefixed: probes should not have to know the API version.
 app.include_router(health_router)
