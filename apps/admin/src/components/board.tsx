@@ -48,8 +48,19 @@ export function Board({ fen, highlight }: { fen: string; highlight?: [string, st
   const marked = new Set(highlight ?? [])
 
   return (
-    <div className="w-full max-w-[320px]">
-      <div className="grid aspect-square grid-cols-8 overflow-hidden rounded-lg border border-border">
+    // The board is its own containment context so the glyphs can be sized as a
+    // fraction of its width. A fixed pixel size overflows the squares once the
+    // board is narrower than its 320px cap, which is the whole width of a
+    // phone screen.
+    <div className="w-full max-w-[320px]" style={{ containerType: 'inline-size' }}>
+      <div
+        className="grid aspect-square overflow-hidden rounded-lg border border-border text-[30px] leading-none"
+        style={{
+          gridTemplateColumns: 'repeat(8, minmax(0, 1fr))',
+          gridTemplateRows: 'repeat(8, minmax(0, 1fr))',
+          fontSize: '9cqw',
+        }}
+      >
         {board.map((piece, index) => {
           const file = index % 8
           const rank = 8 - Math.floor(index / 8)
@@ -61,7 +72,7 @@ export function Board({ fen, highlight }: { fen: string; highlight?: [string, st
             <div
               key={name}
               title={name}
-              className="relative flex items-center justify-center text-[30px] leading-none select-none"
+              className="relative flex items-center justify-center overflow-hidden select-none"
               style={{
                 backgroundColor: marked.has(name)
                   ? 'rgba(79,105,255,0.45)'
@@ -75,10 +86,10 @@ export function Board({ fen, highlight }: { fen: string; highlight?: [string, st
                   style={{
                     color: isWhite ? PIECE_WHITE : PIECE_BLACK,
                     /* The fill has to be what the eye reads, so the outline is
-                       kept to a hairline — a heavier stroke on a 30px glyph
-                       covers most of the piece and a black one starts looking
-                       white. It exists only to keep the edge crisp against a
-                       square of similar tone. */
+                       kept to a hairline — a heavier stroke covers most of a
+                       glyph this size and a black piece starts looking white.
+                       It exists only to keep the edge crisp against a square of
+                       similar tone. */
                     WebkitTextStroke: `0.4px ${isWhite ? 'rgba(8,10,18,0.55)' : 'rgba(255,255,255,0.45)'}`,
                   }}
                 >
