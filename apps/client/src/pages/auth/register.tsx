@@ -18,7 +18,7 @@ import { GoogleSignIn } from "@/components/google-sign-in"
 import { usePageTitle } from "@/hooks/use-page-title"
 
 function RegisterPage() {
-  usePageTitle("Create an account — AI Chess")
+  usePageTitle("Create an account — The Chess Tutor")
 
   const navigate = useNavigate()
 

@@ -23,7 +23,7 @@ import {
 import { usePageTitle } from '@/hooks/use-page-title'
 
 function GamePage() {
-  usePageTitle('Playing — AI Chess')
+  usePageTitle('Playing — The Chess Tutor')
 
   const {
     restoreGame,

@@ -22,7 +22,7 @@ function savingsBadge(monthly: number, quarterly: number, currency: string): str
 }
 
 function PricingPage() {
-  usePageTitle('Pricing — AI Chess')
+  usePageTitle('Pricing — The Chess Tutor')
 
   const navigate = useNavigate()
   const { isAuthenticated } = useAuth()

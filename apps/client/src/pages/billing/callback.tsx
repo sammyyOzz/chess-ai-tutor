@@ -18,7 +18,7 @@ type State = 'checking' | 'success' | 'failed'
  *  asks the server to verify the reference directly. Both paths go through the
  *  same idempotent code, so whichever gets there first wins. */
 function BillingCallbackPage() {
-  usePageTitle('Confirming your payment — AI Chess')
+  usePageTitle('Confirming your payment — The Chess Tutor')
 
   const [params] = useSearchParams()
   const navigate = useNavigate()

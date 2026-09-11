@@ -40,7 +40,7 @@ ENV VITE_API_URL=$VITE_API_URL
 ARG VITE_GOOGLE_CLIENT_ID
 ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
 
-# The public origin, e.g. https://aichess.example. Baked into the canonical
+# The public origin, e.g. https://thechesstutor.com. Baked into the canonical
 # URL, the link-preview tags and sitemap.xml, which all need absolute URLs.
 ARG VITE_SITE_URL
 ENV VITE_SITE_URL=$VITE_SITE_URL

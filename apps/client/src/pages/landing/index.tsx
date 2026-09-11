@@ -8,7 +8,7 @@ import CtaSection from './cta-section'
 import Footer from './footer'
 
 function LandingPage() {
-  usePageTitle('AI Chess — Play Stockfish Online With an AI Chess Tutor')
+  usePageTitle('The Chess Tutor — Play Stockfish Online With an AI Tutor')
 
   return (
     <div className="min-h-screen bg-background">

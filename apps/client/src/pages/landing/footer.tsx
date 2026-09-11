@@ -81,7 +81,7 @@ function Footer() {
 
         <div className="mt-12 border-t border-border pt-6">
           <p className="text-xs text-muted-foreground">
-            &copy; 2026 AI Chess. Built on Stockfish.
+            &copy; 2026 The Chess Tutor. Built on Stockfish.
           </p>
         </div>
       </div>

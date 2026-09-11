@@ -52,7 +52,7 @@ export default function LoginPage() {
             <ShieldCheck className="size-5 text-primary" />
           </div>
           <h1 className="text-lg font-semibold text-foreground">Sign in to admin</h1>
-          <p className="mt-1 text-sm text-muted-foreground">AI Chess operations panel</p>
+          <p className="mt-1 text-sm text-muted-foreground">The Chess Tutor operations panel</p>
         </div>
 
         <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-5">

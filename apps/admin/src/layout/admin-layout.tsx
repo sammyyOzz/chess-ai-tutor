@@ -51,7 +51,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       >
         <div className="flex h-14 items-center justify-between border-b border-border px-4">
           <span className="text-sm font-semibold text-foreground">
-            AI Chess <span className="text-muted-foreground">Admin</span>
+            The Chess Tutor <span className="text-muted-foreground">Admin</span>
           </span>
           <button
             type="button"
@@ -111,7 +111,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           >
             <Menu className="size-5" />
           </button>
-          <span className="text-sm font-semibold text-foreground">AI Chess Admin</span>
+          <span className="text-sm font-semibold text-foreground">The Chess Tutor Admin</span>
         </header>
 
         <main className="min-w-0 flex-1 p-4 sm:p-6">{children}</main>
