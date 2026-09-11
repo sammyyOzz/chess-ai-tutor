@@ -12,7 +12,8 @@ function seoUrls(siteUrl: string): Plugin {
     name: 'seo-urls',
     transformIndexHtml: (html) => html.replaceAll('__SITE_URL__', siteUrl),
     generateBundle() {
-      // Only the landing page is worth indexing: the rest is behind sign-in.
+      // Only the landing and pricing pages are worth indexing: the rest is
+      // behind sign-in.
       this.emitFile({
         type: 'asset',
         fileName: 'robots.txt',
@@ -21,6 +22,7 @@ function seoUrls(siteUrl: string): Plugin {
           'Disallow: /login',
           'Disallow: /register',
           'Disallow: /game',
+          'Disallow: /billing',
           '',
           `Sitemap: ${siteUrl}/sitemap.xml`,
           '',
@@ -33,6 +35,7 @@ function seoUrls(siteUrl: string): Plugin {
           '<?xml version="1.0" encoding="UTF-8"?>',
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
           `  <url><loc>${siteUrl}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
+          `  <url><loc>${siteUrl}/pricing</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`,
           '</urlset>',
           '',
         ].join('\n'),
@@ -41,8 +44,14 @@ function seoUrls(siteUrl: string): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
+
+  // The fallback below is fine for local previews but would bake localhost
+  // into the canonical tag, og:image and sitemap of a real deploy.
+  if (command === 'build' && mode === 'production' && !env.VITE_SITE_URL) {
+    throw new Error('VITE_SITE_URL is unset: a production build needs the public origin.')
+  }
   const siteUrl = (env.VITE_SITE_URL || 'http://localhost:5173').replace(/\/+$/, '')
 
   return {

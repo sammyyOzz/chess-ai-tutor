@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { usePageTitle } from '@/hooks/use-page-title'
+import { usePageSeo, usePageTitle } from '@/hooks/use-page-title'
 import { useAuth } from '@/context/auth-context'
 import { useSubscription } from '@/context/subscription-context'
 import { fetchPlans, formatPrice, startCheckout } from '@/api/billing'
@@ -23,6 +23,10 @@ function savingsBadge(monthly: number, quarterly: number, currency: string): str
 
 function PricingPage() {
   usePageTitle('Pricing — The Chess Tutor')
+  usePageSeo(
+    '/pricing',
+    'Free gets you full games against Stockfish and a monthly tutor-message allowance. Pro lifts the limits. Compare The Chess Tutor plans.',
+  )
 
   const navigate = useNavigate()
   const { isAuthenticated } = useAuth()
