@@ -15,15 +15,15 @@ function HeroSection() {
       <div className="grid items-center gap-10 lg:grid-cols-2">
         <div>
           <p className="text-xs font-semibold tracking-[0.2em] text-primary uppercase">
-            Intelligent. Adaptive. Unstoppable.
+            Intelligent. Adaptive. Personal.
           </p>
 
           <h1 className="mt-5 text-5xl leading-[1.1] font-bold tracking-tight text-foreground sm:text-6xl xl:text-7xl">
-            The Most Intelligent{' '}
+            Learn Faster with an{' '}
             <span className="bg-linear-to-r from-[#b3aefe] to-[#7d84fe] bg-clip-text text-transparent">
-              AI Chess
+              AI Tutor
             </span>{' '}
-            Experience
+            that Explains Every Move
           </h1>
 
           <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground xl:max-w-lg xl:text-lg">
