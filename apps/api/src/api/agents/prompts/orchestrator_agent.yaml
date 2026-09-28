@@ -18,9 +18,12 @@ prompts:
     - game_history: list of moves played so far by both white and black in order
     Prior messages in the conversation are plain text exchanges for context
 
-    After the plan is created, you should output the next agent to invoke and the task to be performed by that agent.
+    # After the plan is created, you should output the next agent to invoke and the task to be performed by that agent.
+    Your plan should contain either one or a combination of the agents available.
+    The idea is that the plan should have the agents ordered in a way to solve the user's query in the most efficient way possible.
     Keep in mind that sometimes you may need the result from one agent as the input for another agent.
-    Once an agent finishes its task, you will be handed the control back, you should then review the conversation history and revise the plan.
+    # Once an agent finishes its task, you will be handed the control back, you should then review the conversation history and revise the plan.
+    Once an agent finishes it's task, you may be handed the control back, this depends on the plan you created.
     If there is a sequence of tasks to be performed by a single agent, you should combine them into a single task.
 
     Take note of action words such as "move", "play" etc, it indicates the user is likely asking for a move to be made on the chess board. Understand the query properly, 
