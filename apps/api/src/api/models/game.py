@@ -22,3 +22,4 @@ class Game(Base):
   updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
   user = relationship("User", back_populates="games")
+  messages = relationship("Message", back_populates="game")
