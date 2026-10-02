@@ -63,4 +63,6 @@ jobs:
       # `yarn build` is `tsc && vite build`, so this type-checks too.
       - name: Build
         working-directory: apps/client
+        env:
+          VITE_SITE_URL: http://localhost:5173
         run: yarn build
