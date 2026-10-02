@@ -3,7 +3,71 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chess Tutor</title>
+
+    <title>The Chess Tutor — Play Stockfish Online With an AI Tutor</title>
+    <meta
+      name="description"
+      content="Play Stockfish at six levels and ask an AI tutor why a move was a blunder — by text or by voice. Every move analysed and explained, right in your browser."
+    />
+    <link rel="canonical" href="__SITE_URL__/" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="theme-color" content="#05070f" />
+
+    <!-- Link previews. og:image has to be an absolute URL, so the deployed
+         origin is baked in at build time from VITE_SITE_URL — see the seoUrls
+         plugin in vite.config.mts. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="The Chess Tutor" />
+    <meta property="og:url" content="__SITE_URL__/" />
+    <meta property="og:title" content="The Chess Tutor — Play Stockfish With an AI Tutor" />
+    <meta
+      property="og:description"
+      content="Play Stockfish at six levels and ask an AI tutor why a move was a blunder — by text or by voice. Every move analysed and explained, right in your browser."
+    />
+    <meta property="og:image" content="__SITE_URL__/og-image.jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A black chess king beside a glowing wireframe king, with the words Learn Faster with an AI Tutor that Explains Every Move"
+    />
+    <meta property="og:locale" content="en_US" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="The Chess Tutor — Play Stockfish With an AI Tutor" />
+    <meta
+      name="twitter:description"
+      content="Play Stockfish at six levels and ask an AI tutor why a move was a blunder — by text or by voice. Every move analysed and explained."
+    />
+    <meta name="twitter:image" content="__SITE_URL__/og-image.jpeg" />
+    <meta
+      name="twitter:image:alt"
+      content="A black chess king beside a glowing wireframe king, with the words Learn Faster with an AI Tutor that Explains Every Move"
+    />
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "The Chess Tutor",
+        "url": "__SITE_URL__/",
+        "image": "__SITE_URL__/og-image.jpeg",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any modern web browser",
+        "browserRequirements": "Requires JavaScript",
+        "description": "Play chess against the Stockfish engine at six difficulty levels with an AI tutor that analyses every move and explains it by text or voice.",
+        "featureList": [
+          "Play the Stockfish engine at six strengths, from Novice to Grandmaster",
+          "Ask the AI tutor why a move was an inaccuracy, mistake or blunder",
+          "Ask by typing or by speaking",
+          "Every move marked good, inaccuracy, mistake or blunder, with a game accuracy score"
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

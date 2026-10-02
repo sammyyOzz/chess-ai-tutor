@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useAuth } from '@/context/auth-context'
 import { createGame, deleteGame, listGames } from '@/api/game'
+import { PlanLimitError } from '@/api/http'
 import { SavedGame } from '@/types'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
@@ -24,8 +25,11 @@ import {
   DIFFICULTY_INFO,
 } from '@/lib/difficulty'
 import type { Difficulty } from '@/types'
+import { usePageTitle } from '@/hooks/use-page-title'
 
 function StartGame() {
+  usePageTitle('Your games — The Chess Tutor')
+
   const navigate = useNavigate()
   const { user } = useAuth()
   const { handleGameIdChange } = useChess()
@@ -65,7 +69,15 @@ function StartGame() {
         toast.error('Failed to create game')
       }
     } catch (error) {
-      toast.error('Failed to create game')
+      if (error instanceof PlanLimitError) {
+        // The player has games to delete or a plan to upgrade — either way
+        // there is something to do, so say what.
+        toast.error(error.message, {
+          action: { label: 'See Pro', onClick: () => navigate('/pricing') },
+        })
+      } else {
+        toast.error('Failed to create game')
+      }
     } finally {
       setIsCreating(false)
     }
@@ -132,10 +144,10 @@ function StartGame() {
         </div>
 
         {/* New Game Card */}
-        <div className="mb-10 max-w-md">
+        <div className="mb-10 max-w-xl">
           <div className="mb-3">
-            <p className="mb-2 text-sm font-medium text-gray-300">AI strength</p>
-            <div className="flex flex-wrap gap-2">
+            <p className="mb-2 text-sm font-medium text-gray-300">Difficulty</p>
+            <div className="grid grid-cols-2 gap-2">
               {DIFFICULTIES.map((level) => {
                 const isActive = level === difficulty
                 return (

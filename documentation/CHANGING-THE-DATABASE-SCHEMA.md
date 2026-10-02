@@ -226,6 +226,47 @@ The column should show `not null` with a default of
 
 ---
 
+## Dropping a table
+
+Drops are destructive: every row in the table is removed, and a downgrade that
+recreates the table cannot restore those rows. Before proceeding, confirm that
+the data is no longer needed or take a backup/export that can be restored
+separately.
+
+**1. Remove the model and its references.** Delete the SQLAlchemy model (or
+otherwise remove it from `Base.metadata`), remove its import from
+`alembic/env.py`, and remove relationships or application code that refer to
+it. If another table has a foreign key to the table being dropped, decide how
+that relationship should change first.
+
+**2. Generate and review the migration.**
+
+```bash
+docker compose exec api alembic -c ../alembic.ini revision --autogenerate -m "drop old table"
+docker compose exec api chown $(id -u):$(id -g) /app/apps/api/alembic/versions/*.py
+```
+
+Check that `upgrade()` drops only the intended table and handles dependent
+foreign keys or indexes in a valid order. Check `downgrade()` as well: it
+should recreate the table and its constraints, but it will recreate it empty.
+If you need the old data after rollback, preserve and restore it separately;
+Alembic cannot recover rows removed by `drop_table`.
+
+**3. Preview and apply.** When the impact is uncertain, inspect generated SQL
+before applying:
+
+```bash
+docker compose exec api alembic -c ../alembic.ini upgrade head --sql
+docker compose exec api alembic -c ../alembic.ini upgrade head
+```
+
+Verify the table is gone and the application starts. Commit the model/reference
+removal and migration together. Never remove a table by hand in a shared or
+deployed database; use a migration so every environment records the same
+schema change.
+
+---
+
 ## Rolling back
 
 ```bash

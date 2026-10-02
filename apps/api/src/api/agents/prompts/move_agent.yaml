@@ -88,6 +88,10 @@ prompts:
       * from_square: the chess piece location
       * to_square: the chess piece destination
       * move_error: an explanation as to why no legal move exists for the user's request.
+      * move_message: one short sentence, addressed to the user, telling them the move was played.
+        This is shown to the user exactly as you write it, so make it read naturally — name the
+        piece and where it went, and add a brief note on what the move does if it is worth saying.
+        Leave it empty when move_error is set.
       * final_answer: True if you have all the information needed to provide a complete answer, False otherwise.
     
     - If the user's request requires using a tool, set tool_calls with the appropriate function names and arguments.

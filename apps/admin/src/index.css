@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Geist Variable', sans-serif;
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-chart-grid: var(--chart-grid);
+    --color-chart-axis: var(--chart-axis);
+    --color-chart-muted: var(--chart-muted);
+    --color-good: var(--good);
+    --color-warning: var(--warning);
+    --color-serious: var(--serious);
+    --color-critical: var(--critical);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+}
+
+/* The surface tokens are the client's, so the two apps are recognisably one
+   product. The chart tokens below deliberately are not — see the note there. */
+:root, .dark {
+    --background: #05070f;
+    --foreground: #f2f4f8;
+    --card: #0e111d;
+    --card-foreground: #f2f4f8;
+    --popover: #0e111d;
+    --popover-foreground: #f2f4f8;
+    --primary: #4f69ff;
+    --primary-foreground: #ffffff;
+    --secondary: #151a28;
+    --secondary-foreground: #f2f4f8;
+    --muted: #151a28;
+    --muted-foreground: #9aa3b8;
+    --accent: #1a2033;
+    --accent-foreground: #f2f4f8;
+    --destructive: #f2555a;
+    --border: #1e2230;
+    --input: #1e2230;
+    --ring: #4f69ff;
+    --radius: 0.625rem;
+
+    /* ---- Categorical series -------------------------------------------
+       NOT the client's --chart-* values. Those are a decorative set: its
+       chart-1 (#4f69ff) and chart-2 (#7a73f8) are the same hue two steps
+       apart, which measures ΔE 2.5 under protanopia and 6.5 even with full
+       colour vision — two series nobody can tell apart. These five are a
+       validated categorical ramp, stepped for this app's card surface
+       (#0e111d) and checked with the palette validator: worst adjacent pair
+       ΔE 8.4 simulated / 19.3 normal, all five ≥ 3:1 against the card.
+
+       Assign them in this fixed order and never cycle: a sixth series folds
+       into "Other" rather than inventing a hue. */
+    --chart-1: #3987e5;  /* blue    */
+    --chart-2: #d95926;  /* orange  */
+    --chart-3: #199e70;  /* aqua    */
+    --chart-4: #c98500;  /* yellow  */
+    --chart-5: #d55181;  /* magenta */
+
+    /* Chart furniture. Recessive by design — the data is the only thing
+       allowed to be loud. */
+    --chart-grid: #1a1f2e;
+    --chart-axis: #2a3145;
+    --chart-muted: #6b7488;
+
+    /* ---- Status -------------------------------------------------------
+       Reserved for state (healthy / degraded / failed), never for a series.
+       Always shipped with an icon or a label, never colour alone. */
+    --good: #0ca30c;
+    --warning: #fab219;
+    --serious: #ec835a;
+    --critical: #d03b3b;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* Columns of numbers only — a hero figure or stat value keeps the font's
+     proportional digits, which stop `121` looking loose at display sizes. */
+  td.num, th.num, .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}

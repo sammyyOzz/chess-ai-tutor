@@ -5,7 +5,7 @@ import { Chessboard } from '@/components/chessboard/'
 import { Sidebar } from '@/components/sidebar'
 import { useChess } from '@/context/chess-context'
 import { useAuth } from '@/context/auth-context'
-import { fetchGame } from '@/api/game'
+import { fetchGame, fetchGameMessages } from '@/api/game'
 import { formatVerboseHistory, getTurnFromFen } from '@/utils'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
@@ -20,10 +20,14 @@ import {
   StatsPanel,
   ThinkingPanel,
 } from './game-panels'
+import { usePageTitle } from '@/hooks/use-page-title'
 
 function GamePage() {
+  usePageTitle('Playing — The Chess Tutor')
+
   const {
     restoreGame,
+    restoreMessages,
     handleGameIdChange,
     game,
     chessPosition,
@@ -36,7 +40,6 @@ function GamePage() {
     isRedoing,
     gameResult,
     difficulty,
-    changeDifficulty,
     reviewPly,
     isReviewing,
     goToPly,
@@ -56,6 +59,14 @@ function GamePage() {
           const response = await fetchGame(_gameId)
           restoreGame(response.game)
           handleGameIdChange(response.game.id)
+
+          try {
+            const savedMessages = await fetchGameMessages(_gameId)
+            restoreMessages(savedMessages)
+          } catch (error) {
+            console.error('Failed to load game messages:', error)
+            toast.error('Failed to load chat history')
+          }
 
         } catch (error) {
           toast.error('Failed to load game')
@@ -114,7 +125,7 @@ function GamePage() {
   return (
     <GameLayout>
       <div
-        className="flex min-h-[calc(100vh-75px)] flex-col lg:h-[calc(100vh-75px)] lg:min-h-0 lg:flex-row lg:overflow-hidden"
+        className="flex min-h-[calc(100vh-64px)] flex-col lg:h-[calc(100vh-64px)] lg:min-h-0 lg:flex-row lg:overflow-hidden"
         style={{
           background:
             'radial-gradient(120% 80% at 50% 0%, #0a1524 0%, #050c14 55%, #03080e 100%)',
@@ -200,11 +211,7 @@ function GamePage() {
           </div>
 
           <div className="min-w-[200px] flex-1 shrink-0 lg:mt-auto lg:w-full lg:min-w-0 lg:flex-none lg:pt-3">
-            <DifficultyPanel
-              value={difficulty}
-              onChange={changeDifficulty}
-              disabled={isComputerMoveLoading}
-            />
+            <DifficultyPanel value={difficulty} />
           </div>
         </aside>
 

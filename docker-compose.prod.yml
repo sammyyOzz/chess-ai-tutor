@@ -1,0 +1,118 @@
+# The production stack: built images, no bind mounts, nothing published to the
+# internet except Caddy, which terminates TLS and proxies to the rest.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# The VITE_* build args are read from .env by compose itself (Vite bakes them
+# into the bundle, so they cannot be supplied at run time). See
+# documentation/DEPLOYMENT.md.
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - 80:80
+      - 443:443
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - client
+      - admin
+    networks:
+      - chess_network
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: production
+    env_file:
+      - .env
+    restart: unless-stopped
+    command: >
+      sh -c "alembic -c ../alembic.ini upgrade head &&
+            uvicorn api.app:app --host 0.0.0.0 --port 8000"
+    depends_on:
+      redis:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    networks:
+      - chess_network
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: production
+    command: celery -A api.tasks.analysis.celery_app worker --loglevel=info
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      - redis
+    networks:
+      - chess_network
+
+  client:
+    build:
+      context: apps/client
+      dockerfile: Dockerfile
+      target: production
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID}
+        VITE_SITE_URL: ${VITE_SITE_URL}
+    restart: unless-stopped
+    networks:
+      - chess_network
+
+  admin:
+    build:
+      context: apps/admin
+      dockerfile: Dockerfile
+      target: production
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+    restart: unless-stopped
+    networks:
+      - chess_network
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - chess_network
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - chess_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+networks:
+  chess_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

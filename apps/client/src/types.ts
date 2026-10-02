@@ -94,6 +94,66 @@ export interface User {
   email: string
   username: string
   role: 'user' | 'admin'
+  /** The plan in force now. An admin, and a lapsed subscriber, both differ
+   *  from what the account last paid for. */
+  plan: 'free' | 'pro'
+}
+
+export type BillingInterval = 'monthly' | 'quarterly'
+
+export interface Plan {
+  id: 'free' | 'pro-monthly' | 'pro-quarterly'
+  name: string
+  tagline: string
+  /** Smallest currency unit — cents for USD, kobo for NGN. */
+  amount: number
+  currency: string
+  interval: BillingInterval | null
+  features: string[]
+}
+
+export interface BillingPlans {
+  plans: Plan[]
+  currency: string
+  /** False when the server has no Paystack key: prices show, nothing sells. */
+  billing_enabled: boolean
+}
+
+/** `limit` and `remaining` are null on an unlimited plan. */
+export interface Allowance {
+  used: number
+  limit: number | null
+  remaining: number | null
+}
+
+export interface Usage {
+  tutor_messages: Allowance
+  voice_turns: Allowance
+  saved_games: { limit: number | null }
+  analysis_depth: number
+  period: string
+}
+
+export interface Subscription {
+  plan: 'free' | 'pro'
+  purchased_plan: 'free' | 'pro'
+  interval: BillingInterval | null
+  expires_at: string | null
+  cancelled: boolean
+  is_admin: boolean
+  can_cancel: boolean
+  usage?: Usage
+}
+
+export interface CheckoutResponse {
+  authorization_url: string
+  reference: string
+}
+
+export interface VerifyResponse {
+  status: string
+  applied: boolean
+  subscription: Subscription
 }
 
 export interface SavedGameHistoryItem {

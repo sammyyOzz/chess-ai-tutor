@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from api.api.models import TextChatRequest
-from api.api.rate_limit import agent_rate_limit
+from api.api.rate_limit import tutor_quota, voice_quota
 from api.core.database import get_db
 from api.models.user import User
 from api.services.game import get_game
@@ -45,7 +45,7 @@ def require_own_game(db: Session, game_id: str, user: User) -> None:
 def text_chat(
   payload: TextChatRequest,
   db: Session = Depends(get_db),
-  current_user: User = Depends(agent_rate_limit),
+  current_user: User = Depends(tutor_quota),
 ) -> StreamingResponse:
   require_own_game(db, payload.game_id, current_user)
 
@@ -84,7 +84,7 @@ async def audio_chat(
     game_history: str = Form(default="[]"),
     messages: str = Form(default="[]"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(agent_rate_limit),
+    current_user: User = Depends(voice_quota),
 ) -> StreamingResponse:
   require_own_game(db, game_id, current_user)
 

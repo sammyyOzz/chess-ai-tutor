@@ -1,6 +1,6 @@
 import { Brain, ChevronsRight, Crosshair, MapPin, Star, TriangleAlert, User, Bot } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { DIFFICULTIES, DIFFICULTY_INFO } from '@/lib/difficulty'
+import { DIFFICULTY_INFO } from '@/lib/difficulty'
 import type { Difficulty } from '@/types'
 import type { AnalysisSummary } from '@/hooks/use-analysis'
 import type { MoveAnalysis, MoveClassification } from '@/types'
@@ -347,43 +347,21 @@ export function RailButton({
   )
 }
 
-export function DifficultyPanel({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: Difficulty
-  onChange: (difficulty: Difficulty) => void
-  disabled?: boolean
-}) {
+export function DifficultyPanel({ value }: { value: Difficulty }) {
+  // Read-only: the strength is chosen when the game is created and stays there
+  // for the whole game, so a losing position cannot be softened away.
   return (
     <div className="gp-ai gp-panel p-3">
       <PanelTitle>AI strength</PanelTitle>
       <hr className="gp-rule mt-2.5 mb-2.5" />
-      <div className="flex flex-col gap-1.5">
-        {DIFFICULTIES.map((level) => {
-          const isActive = level === value
-          return (
-            <button
-              key={level}
-              type="button"
-              onClick={() => onChange(level)}
-              disabled={disabled}
-              title={DIFFICULTY_INFO[level].description}
-              aria-pressed={isActive}
-              className={`rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold tracking-wide uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                isActive
-                  ? 'bg-[#12a5ff]/15 text-[#5cc3ff] shadow-[inset_0_0_0_1px_rgba(18,165,255,0.35)]'
-                  : 'text-[#8b9bb8] hover:bg-white/5 hover:text-[#c7d3e6]'
-              }`}
-            >
-              {DIFFICULTY_INFO[level].label}
-            </button>
-          )
-        })}
-      </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-[#5f6f8c]">
+      <p className="text-sm font-semibold tracking-wide text-[#5cc3ff] uppercase">
+        {DIFFICULTY_INFO[value].label}
+      </p>
+      <p className="mt-1 text-[11px] leading-relaxed text-[#5f6f8c]">
         {DIFFICULTY_INFO[value].description}
+      </p>
+      <p className="mt-2 text-[11px] leading-relaxed text-[#5f6f8c]">
+        Set for this game. Start a new game to play a different strength.
       </p>
     </div>
   )

@@ -11,6 +11,7 @@ import { useRecorder } from "@/hooks/use-recorder";
 import { RenderMessage } from "./render-message";
 import { useVoiceMode, isVoiceModeSupported } from "@/hooks/use-voice-mode";
 import { VoicePanel } from "./voice-panel";
+import PlanStatus from "./plan-status";
 import "./sidebar.css";
 import micIconPng from "@/assets/icons/mic-fill.png";
 import sendIconPng from "@/assets/icons/send-ins-fill.png";
@@ -232,6 +233,8 @@ export function Sidebar() {
             )}
             <div ref={bottomRef} />
           </div>
+
+          <PlanStatus />
 
           {voiceMode ? (
             <VoicePanel state={voiceState} onExit={() => setVoiceMode(false)} />

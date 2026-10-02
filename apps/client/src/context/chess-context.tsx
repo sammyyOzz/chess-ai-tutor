@@ -12,11 +12,11 @@ import {
   fetchGame,
   postMove,
   redoMove as redoMoveRequest,
-  setGameDifficulty,
   undoMove as undoMoveRequest,
 } from '@/api/game'
 import type { MovePayload } from '@/api/game'
-import { UnauthorizedError } from '@/api/http'
+import { PlanLimitError, UnauthorizedError } from '@/api/http'
+import { useSubscription } from '@/context/subscription-context'
 import { DEFAULT_DIFFICULTY } from '@/lib/difficulty'
 import type { Difficulty } from '@/types'
 
@@ -39,6 +39,7 @@ interface ChessContextType {
   resetGame: () => void;
   isComputerMoveLoading: boolean;
   restoreGame: (savedGame: SavedGame) => void;
+  restoreMessages: (savedMessages: Message[]) => void;
   undoLastMove: () => Promise<void>;
   redoLastMove: () => Promise<void>;
   canUndo: boolean;
@@ -47,7 +48,6 @@ interface ChessContextType {
   isRedoing: boolean;
   gameResult: GameResult | null;
   difficulty: Difficulty;
-  changeDifficulty: (difficulty: Difficulty) => void;
 
   // Chat state
   messages: Message[];
@@ -57,6 +57,10 @@ interface ChessContextType {
   thoughtProcess: ThoughtEntry[];
   sendMessage: (content: string) => Promise<void>;
   sendAudioMessage: (audioBlob: Blob) => Promise<void>;
+  /** Set when the month's tutor or voice allowance runs out, so the sidebar
+   *  can offer an upgrade instead of a generic failure. */
+  planLimit: PlanLimitError | null;
+  dismissPlanLimit: () => void;
 
   // UI state
   sidebarOpen: boolean;
@@ -87,6 +91,17 @@ const INITIAL_MESSAGE: Message = {
    so an unsaveable AI move would otherwise retry forever. */
 const MAX_ENGINE_SAVE_FAILURES = 2
 
+/* How long a piece takes to slide to its new square. react-chessboard defaults
+   to this; the board passes it back in so both sides agree on the number. */
+export const MOVE_ANIMATION_MS = 300
+
+/* Holds the engine's reply until the player's move has finished animating. */
+const settleAfter = (playerMoveAt: number) => {
+  const remaining = MOVE_ANIMATION_MS - (Date.now() - playerMoveAt)
+  if (remaining <= 0) return Promise.resolve()
+  return new Promise((resolve) => setTimeout(resolve, remaining))
+}
+
 const STREAMING_CONFIG = {
   baseDelay: 15,
   randomVariance: 10,
@@ -97,9 +112,12 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   const chessGameRef = useRef(new Chess())
   const game = chessGameRef.current
 
+  const { refresh: refreshSubscription } = useSubscription()
+
   const [chessPosition, setChessPosition] = useState(game.fen())
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
+  const [planLimit, setPlanLimit] = useState<PlanLimitError | null>(null)
   // Below lg the chat is a drawer over the board, so it must not open on top
   // of the game by default.
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -195,6 +213,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (turn === "w") return;
 
+    /* The player's piece is sliding to its square as this runs. react-chessboard
+       cancels an animation in flight when a new position arrives, so an engine
+       that answers quickly would snap both pieces into place instead. */
+    const playerMoveAt = Date.now()
+
     const makeComputerMove = async () => {
       if (game.isGameOver()) {
         return
@@ -215,6 +238,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
         const fromSquare = `${res.best_move[0]}${res.best_move[1]}`;
         const toSquare = `${res.best_move[2]}${res.best_move[3]}`;
+
+        await settleAfter(playerMoveAt)
 
         const isMoveSuccess = makeMove(fromSquare, toSquare);
 
@@ -336,6 +361,22 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  /* The provider spans every game — it wraps both routes and never unmounts on
+     a navigation — so the chat has to be cleared by hand when the player moves
+     to a different game, or the last game's conversation carries over into it.
+     Back to the greeting rather than to nothing, since the opening animation
+     only ever runs once per mount. */
+  const resetConversation = () => {
+    setMessages([INITIAL_MESSAGE])
+    setStreamingContent('')
+    setDisplayedContent('')
+    setThoughtProcess([])
+    setPlanLimit(null)
+    setIsInitialMessageAnimating(false)
+    finalResponseRef.current = null
+    transcriptionRef.current = ''
+  }
+
   const resetGame = () => {
     game.reset()
     setChessPosition(game.fen())
@@ -428,18 +469,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
 
   const returnToLive = () => setReviewPly(null)
 
-  const changeDifficulty = (next: Difficulty) => {
-    const previous = difficulty
-    setDifficulty(next)
-    setGameDifficulty(gameId, next).catch((error) => {
-      // Put the control back where the server still has it, rather than
-      // leaving the panel claiming a level the engine will not play at.
-      console.error('Failed to save difficulty:', error)
-      setDifficulty(previous)
-      toast.error('Could not change difficulty')
-    })
-  }
-
   const handleResponse = (response: ChatResponse, updatedMessages: Message[]) => {
     const fromSquare = response.from_square
     const toSquare = response.to_square
@@ -469,29 +498,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  // Wait for the animation to complete
-  const waitForAnimation = useCallback(async () => {
-    return new Promise<void>((resolve) => {
-      const checkInterval = setInterval(() => {
-        setDisplayedContent(current => {
-          setStreamingContent(currentStreaming => {
-            if (current.length >= currentStreaming.length) {
-              clearInterval(checkInterval)
-              resolve()
-            }
-            return currentStreaming
-          })
-          return current
-        })
-      }, 50)
-      // Timeout after 3 seconds to prevent hanging
-      setTimeout(() => {
-        clearInterval(checkInterval)
-        resolve()
-      }, 3000)
-    })
-  }, [])
-
   const sendMessage = async (content: string) => {
     const text = content.trim()
     if (!text || loading) return
@@ -506,7 +512,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     finalResponseRef.current = null
 
     try {
-      const messagesToSend = updatedMessages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
+      const messagesToSend = [userMessage]
+      // const messagesToSend = updatedMessages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
       
       await sendChatStream(
         {
@@ -524,7 +531,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
             ])
           },
           onChunk: (chunk: string) => {
-            setStreamingContent(prev => prev + chunk)
+            /* Straight to the visible text: these arrive as the model writes
+               them, so re-pacing them through the typewriter would only put
+               the reply behind an animation it no longer needs. That effect
+               stays for the opening greeting, which has no stream of its own. */
+            setDisplayedContent(prev => prev + chunk)
           },
           onFinal: (response: ChatResponse) => {
             finalResponseRef.current = response
@@ -535,17 +546,23 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         }
       )
 
-      await waitForAnimation()
-
       const responseData: ChatResponse | null = finalResponseRef.current
       if (responseData) {
         handleResponse(responseData, updatedMessages)
       }
     } catch (error) {
-      console.error('Error in sendMessage:', error)
-      const errMsg: Message = { role: 'assistant', content: '⚠️ Something went wrong. Please try again.' }
-      setMessages([...updatedMessages, errMsg])
+      if (error instanceof PlanLimitError) {
+        setPlanLimit(error)
+        setMessages(updatedMessages)
+      } else {
+        console.error('Error in sendMessage:', error)
+        const errMsg: Message = { role: 'assistant', content: '⚠️ Something went wrong. Please try again.' }
+        setMessages([...updatedMessages, errMsg])
+      }
     } finally {
+      // The reply just spent an allowance; the counter in the sidebar should
+      // say so.
+      refreshSubscription()
       setLoading(false)
       setStreamingContent('')
       setDisplayedContent('')
@@ -565,7 +582,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     transcriptionRef.current = ''
 
     try {
-      const messagesToSend = messages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
+      const messagesToSend: Message[] = []
+      // const messagesToSend = messages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
       
       await sendAudioChatStream(
         audioBlob,
@@ -584,7 +602,11 @@ export function ChessProvider({ children }: { children: ReactNode }) {
             ])
           },
           onChunk: (chunk: string) => {
-            setStreamingContent(prev => prev + chunk)
+            /* Straight to the visible text: these arrive as the model writes
+               them, so re-pacing them through the typewriter would only put
+               the reply behind an animation it no longer needs. That effect
+               stays for the opening greeting, which has no stream of its own. */
+            setDisplayedContent(prev => prev + chunk)
           },
           onFinal: (response: ChatResponse) => {
             finalResponseRef.current = response
@@ -602,17 +624,20 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         : [...messages]
       setMessages(updatedMessages)
 
-      await waitForAnimation()
-
       const responseData: ChatResponse | null = finalResponseRef.current
       if (responseData) {
         handleResponse(responseData, updatedMessages)
       }
     } catch (error) {
-      console.error('Error in sendAudioMessage:', error)
-      const errMsg: Message = { role: 'assistant', content: '⚠️ Audio processing failed. Please try again.' }
-      setMessages([...messages, errMsg])
+      if (error instanceof PlanLimitError) {
+        setPlanLimit(error)
+      } else {
+        console.error('Error in sendAudioMessage:', error)
+        const errMsg: Message = { role: 'assistant', content: '⚠️ Audio processing failed. Please try again.' }
+        setMessages([...messages, errMsg])
+      }
     } finally {
+      refreshSubscription()
       setLoading(false)
       setStreamingContent('')
       setDisplayedContent('')
@@ -623,10 +648,15 @@ export function ChessProvider({ children }: { children: ReactNode }) {
   }
 
   const handleGameIdChange = (id: string) => {
-    // Only a different game starts the engine's failure count over. A resync
-    // restores the same game, and must not clear the count that triggered it.
+    // Only a different game starts the engine's failure count over, and only a
+    // different game gets a fresh conversation. A resync restores the same
+    // game: it must not clear the count that triggered it, nor throw away the
+    // chat the player is in the middle of.
     if (id !== gameId) {
       engineSaveFailuresRef.current = 0
+      // Skipped for the first game of the session, which has no conversation to
+      // carry over and whose greeting is still being typed out.
+      if (gameId) resetConversation()
     }
     setGameId(id)
   }
@@ -663,6 +693,13 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     endedGameRef.current = result ? savedGame.id : ''
   }
 
+  const restoreMessages = (savedMessages: Message[]) => {
+    setMessages([INITIAL_MESSAGE, ...savedMessages])
+    setStreamingContent('')
+    setDisplayedContent('')
+    setIsInitialMessageAnimating(false)
+  }
+
   /* Re-derived every render; the Chess instance is mutable, and chessPosition
      changing is what triggers that render. Allowed after game over too, so a
      player can take back the move that lost it. */
@@ -693,9 +730,12 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         thoughtProcess,
         sendMessage,
         sendAudioMessage,
+        planLimit,
+        dismissPlanLimit: () => setPlanLimit(null),
         sidebarOpen,
         setSidebarOpen,
         restoreGame,
+        restoreMessages,
         undoLastMove,
         redoLastMove,
         canUndo,
@@ -704,7 +744,6 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         isRedoing,
         gameResult,
         difficulty,
-        changeDifficulty,
       }}
     >
       {children}

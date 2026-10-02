@@ -24,10 +24,23 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     env:
       # conftest builds the schema here by running the migrations.
       TEST_DATABASE_URL: postgresql://chess:chess@localhost:5432/chess_test
+      REDIS_HOST: localhost
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ci-test-password
 
     steps:
       - uses: actions/checkout@v5
@@ -63,4 +76,6 @@ jobs:
       # `yarn build` is `tsc && vite build`, so this type-checks too.
       - name: Build
         working-directory: apps/client
+        env:
+          VITE_SITE_URL: http://localhost:5173
         run: yarn build

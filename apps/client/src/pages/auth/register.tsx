@@ -14,8 +14,12 @@ import {
 import { registerSchema, type RegisterSchema } from "@/validations/auth"
 import { registerUser } from "@/api/auth"
 import { useAuth } from "@/context/auth-context"
+import { GoogleSignIn } from "@/components/google-sign-in"
+import { usePageTitle } from "@/hooks/use-page-title"
 
 function RegisterPage() {
+  usePageTitle("Create an account — The Chess Tutor")
+
   const navigate = useNavigate()
 
   const { _setUser } = useAuth()
@@ -123,6 +127,8 @@ function RegisterPage() {
             {isSubmitting ? "Creating account..." : "Create account"}
           </Button>
         </form>
+
+        <GoogleSignIn />
 
         <p className="text-center text-sm text-gray-300">
           Already have an account?{" "}

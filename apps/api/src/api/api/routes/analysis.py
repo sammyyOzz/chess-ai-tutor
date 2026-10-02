@@ -7,6 +7,7 @@ from api.api.rate_limit import engine_rate_limit
 from api.core.database import get_db
 from api.services.cache import get_cached_analysis
 from api.models.user import User
+from api.services import entitlements
 from api.services.game import get_game
 from api.tasks.analysis import analyze_move_background
 
@@ -37,9 +38,14 @@ async def trigger_analysis(
 ):
   _require_own_game(db, game_id, current_user)
 
-  logger.info(f"Analysis triggered for game_id: {game_id}, moves: {len(body.game_history)}")
+  # Pro pays for a deeper search on the same engine.
+  depth = entitlements.limits_for(current_user).analysis_depth
 
-  background_tasks.add_task(analyze_move_background.delay, game_id, body.game_history)
+  logger.info(
+    f"Analysis triggered for game_id: {game_id}, moves: {len(body.game_history)}, depth: {depth}"
+  )
+
+  background_tasks.add_task(analyze_move_background.delay, game_id, body.game_history, depth)
 
   logger.info(f"Analysis task queued for game_id: {game_id}")
 

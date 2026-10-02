@@ -58,13 +58,57 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}): Pro
 }
 
 /** Surfaces the API's own `detail` message ("Email already registered") instead
- *  of a bare status code. */
+ *  of a bare status code.
+ *
+ *  A plan limit answers with an object rather than a string, so it can say
+ *  which allowance ran out as well as what to tell the player. */
 export async function errorMessage(response: Response, fallback: string): Promise<string> {
   try {
     const body = await response.json();
     if (typeof body?.detail === "string") return body.detail;
+    if (typeof body?.detail?.message === "string") return body.detail.message;
   } catch {
     // no JSON body — fall through
   }
   return fallback;
+}
+
+/** Codes the API uses on a 402, so the client can react to the plan limit
+ *  rather than only showing its message. */
+export type QuotaCode = "quota_exhausted" | "saved_games_limit";
+
+/** Thrown when a plan limit stops a request. Callers turn this into an upgrade
+ *  prompt instead of a generic error toast. */
+export class PlanLimitError extends Error {
+  code: QuotaCode;
+  bucket?: string;
+
+  constructor(message: string, code: QuotaCode, bucket?: string) {
+    super(message);
+    this.name = "PlanLimitError";
+    this.code = code;
+    this.bucket = bucket;
+  }
+}
+
+/** Reads a 402 body into a PlanLimitError. Returns null for any other status,
+ *  so callers can fall through to their normal error handling. */
+export async function planLimitError(response: Response): Promise<PlanLimitError | null> {
+  if (response.status !== 402) return null;
+
+  try {
+    const body = await response.clone().json();
+    const detail = body?.detail;
+    if (detail?.code) {
+      return new PlanLimitError(
+        detail.message ?? "You've reached a limit on the free plan.",
+        detail.code,
+        detail.bucket,
+      );
+    }
+  } catch {
+    // no JSON body — fall through
+  }
+
+  return new PlanLimitError("You've reached a limit on the free plan.", "quota_exhausted");
 }

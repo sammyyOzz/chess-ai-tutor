@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Chessboard as ReactChessboard } from "react-chessboard";
 import type { Piece, Square } from "react-chessboard/dist/chessboard/types";
-import { useChess } from "@/context/chess-context";
+import { MOVE_ANIMATION_MS, useChess } from "@/context/chess-context";
 
 const ACCENT = "226, 185, 111"; // the app's gold, as rgb parts for alpha use
+const DANGER = "224, 82, 82"; // the red used for the king in check
 
 /* Painted with backgroundImage and boxShadow rather than `background`, so the
    square keeps the light/dark colour underneath the hint. */
@@ -19,6 +20,10 @@ const CAPTURE_MOVE = {
 
 const SELECTED = {
   boxShadow: `inset 0 0 0 3px rgba(${ACCENT}, 0.9)`,
+};
+
+const IN_CHECK = {
+  backgroundImage: `radial-gradient(circle, rgba(${DANGER}, 0.95) 14%, rgba(${DANGER}, 0.5) 44%, transparent 73%)`,
 };
 
 type SquareStyles = Record<string, React.CSSProperties>;
@@ -46,18 +51,33 @@ export function Chessboard() {
      Memoised so an unrelated re-render (the chat streaming, say) does not hand
      react-chessboard a fresh object and restyle all 64 squares. */
   const squareStyles = useMemo((): SquareStyles => {
-    if (!selected) return EMPTY_STYLES;
+    /* Marks the king under attack, so a player left with nothing but king moves
+       can see why the rest of the board refuses to budge. Skipped while
+       scrubbing history: `game` holds the live position, not the one on screen. */
+    const checkedKing =
+      !isReviewing && game.isCheck()
+        ? game.findPiece({ type: "k", color: game.turn() })[0]
+        : undefined;
 
-    const styles: SquareStyles = { [selected]: SELECTED };
+    if (!selected && !checkedKing) return EMPTY_STYLES;
 
-    for (const move of game.moves({ square: selected, verbose: true })) {
-      // `captured` rather than a piece lookup, so en passant reads as a capture.
-      styles[move.to] = move.captured ? CAPTURE_MOVE : QUIET_MOVE;
+    const styles: SquareStyles = {};
+
+    if (checkedKing) styles[checkedKing] = IN_CHECK;
+
+    if (selected) {
+      // Merged, so selecting the checked king keeps both the glow and the ring.
+      styles[selected] = { ...styles[selected], ...SELECTED };
+
+      for (const move of game.moves({ square: selected, verbose: true })) {
+        // `captured` rather than a piece lookup, so en passant reads as a capture.
+        styles[move.to] = move.captured ? CAPTURE_MOVE : QUIET_MOVE;
+      }
     }
 
     return styles;
     // `game` is mutable, so the position is what actually changes the moves.
-  }, [selected, chessPosition, game]);
+  }, [selected, chessPosition, game, isReviewing]);
 
   const select = (square: Square) => {
     // Nothing to offer for a piece that cannot move.
@@ -99,6 +119,7 @@ export function Chessboard() {
     <div className="relative h-full w-full">
       <ReactChessboard
         position={displayPosition}
+        animationDuration={MOVE_ANIMATION_MS}
         onPieceDrop={handleDrop}
         onSquareClick={handleSquareClick}
         /* No onPieceDragEnd counterpart: react-dnd fires it *after* the
@@ -118,7 +139,7 @@ export function Chessboard() {
         customDarkSquareStyle={{ backgroundColor: "#46536b" }}
       />
       {isComputerMoveLoading && (
-        <div className="pointer-events-none absolute inset-0 rounded-[10px] bg-[#0f1419]/30" />
+        <div className="absolute inset-0 cursor-not-allowed rounded-[10px]" />
       )}
       {isReviewing && (
         <div
