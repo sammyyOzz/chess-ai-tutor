@@ -7,7 +7,6 @@ from api.api.rate_limit import tutor_quota, voice_quota
 from api.core.database import get_db
 from api.models.user import User
 from api.services.game import get_game
-from api.services.message import save_chat_message
 from api.agents.graph import run_agents_streaming
 from api.agents.utils.transcribe import transcribe_audio
 
@@ -49,7 +48,6 @@ def text_chat(
   current_user: User = Depends(tutor_quota),
 ) -> StreamingResponse:
   require_own_game(db, payload.game_id, current_user)
-  save_chat_message(db, payload.game_id, "user", payload.query)
 
   # Convert conversation history to LangChain message format
   conversation_history = [
@@ -65,8 +63,6 @@ def text_chat(
       game_history=payload.game_history,
       conversation_history=conversation_history
     ):
-      if event.get("type") == "final" and event.get("main_answer"):
-        save_chat_message(db, payload.game_id, "assistant", event["main_answer"])
       yield format_sse_event(event)
 
   return StreamingResponse(
@@ -94,7 +90,6 @@ async def audio_chat(
 
   audio_bytes = await audio.read()
   transcription = transcribe_audio(audio_bytes, audio.filename or "audio.webm")
-  save_chat_message(db, game_id, "user", transcription)
 
   logger.info("Transcription for game_id %s: %s", game_id, transcription)
 
@@ -125,8 +120,6 @@ async def audio_chat(
       transcription=transcription,
       conversation_history=conversation_history
     ):
-      if event.get("type") == "final" and event.get("main_answer"):
-        save_chat_message(db, game_id, "assistant", event["main_answer"])
       yield format_sse_event(event)
 
   return StreamingResponse(
