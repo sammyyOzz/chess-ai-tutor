@@ -349,13 +349,14 @@ def test_a_replayed_charge_webhook_changes_nothing(db, client, paystack_key):
 
 
 def test_subscription_create_stores_the_token_needed_to_cancel(db, client, paystack_key):
+    next_payment = _naive_utc(days=60)
     user = make_user(db, plan=Plan.pro, plan_expires_at=_naive_utc(days=30))
     raw, signature = _signed({
         "event": "subscription.create",
         "data": {
             "subscription_code": "SUB_1",
             "email_token": "tok_1",
-            "next_payment_date": "2026-10-01T00:00:00.000Z",
+            "next_payment_date": f"{next_payment.isoformat()}Z",
             "customer": {"email": user.email, "customer_code": "CUS_y"},
         },
     })
@@ -367,7 +368,7 @@ def test_subscription_create_stores_the_token_needed_to_cancel(db, client, payst
     db.refresh(user)
     assert user.paystack_subscription_code == "SUB_1"
     assert user.paystack_email_token == "tok_1"
-    assert user.plan_expires_at == datetime(2026, 10, 1, 0, 0)
+    assert user.plan_expires_at == next_payment
 
 
 def test_a_disable_webhook_marks_the_account_cancelled_but_leaves_access(db, client, paystack_key):
