@@ -9,6 +9,7 @@ import StartGame from "./pages/game/start-game";
 import LandingPage from "./pages/landing";
 import PricingPage from "./pages/pricing";
 import BillingCallbackPage from "./pages/billing/callback";
+import NotFoundPage from "./pages/not-found";
 
 function App() {
   return (
@@ -43,6 +44,7 @@ function App() {
 
         <Route path="/" element={<LandingPage />} />
         <Route path="/pricing" element={<PricingPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );
