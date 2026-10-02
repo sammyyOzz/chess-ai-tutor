@@ -10,6 +10,7 @@ from api.agents.utils.chess import fen_to_piece_map
 from api.agents.agents import move_agent, orchestrator_agent, tutor_agent
 from langgraph.checkpoint.postgres import PostgresSaver
 from api.core.config import config
+from api.utils.game import role_and_content
 
 import json
 
@@ -387,11 +388,21 @@ def run_agents_streaming(
     final_text = accumulated_state["main_answer"]
     if final_text.strip() and last_node:
       try:
-        graph.update_state(
-          graph_config,
-          {"messages": [{"role": "assistant", "content": final_text}]},
-          as_node=last_node,
-        )
+        snapshot = graph.get_state(graph_config)
+        values = snapshot.values
+        stored = values.get("messages", []) if isinstance(values, dict) else getattr(values, "messages", [])
+
+        already_saved = False
+        if stored:
+          last_role, last_content = role_and_content(stored[-1])
+          already_saved = last_role == "assistant" and last_content == final_text
+
+        if not already_saved:
+          graph.update_state(
+            graph_config,
+            {"messages": [{"role": "assistant", "content": final_text}]},
+            as_node=last_node,
+          )
       except Exception:
         import traceback
         print(f"Failed to save final answer for game {game_id}")
