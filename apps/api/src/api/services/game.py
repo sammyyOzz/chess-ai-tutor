@@ -1,8 +1,9 @@
 from sqlalchemy.orm import Session
 from api.models.game import Game
 import chess
-import uuid
-
+from langgraph.checkpoint.postgres import PostgresSaver
+from api.core.config import config
+from api.utils.game import format_langgraph_messages
 
 class IllegalMoveError(Exception):
     """Raised when a submitted move is not legal in the game's current position."""
@@ -156,3 +157,16 @@ def update_game(
     db.commit()
     db.refresh(game)
     return game
+
+
+def get_game_messages(game_id: str):
+  postgres_saver_config = {"configurable": {"thread_id": game_id}}
+
+  with PostgresSaver.from_conn_string(config.DATABASE_URL) as checkpointer:
+    tup = checkpointer.get_tuple(postgres_saver_config)
+
+  if tup is None:
+    return []
+
+  messages = tup.checkpoint["channel_values"].get("messages", [])
+  return format_langgraph_messages(messages)

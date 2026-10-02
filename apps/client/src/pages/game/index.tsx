@@ -5,7 +5,7 @@ import { Chessboard } from '@/components/chessboard/'
 import { Sidebar } from '@/components/sidebar'
 import { useChess } from '@/context/chess-context'
 import { useAuth } from '@/context/auth-context'
-import { fetchGame } from '@/api/game'
+import { fetchGame, fetchGameMessages } from '@/api/game'
 import { formatVerboseHistory, getTurnFromFen } from '@/utils'
 import { toast } from 'sonner'
 import GameLayout from '@/layout/game-layout'
@@ -27,6 +27,7 @@ function GamePage() {
 
   const {
     restoreGame,
+    restoreMessages,
     handleGameIdChange,
     game,
     chessPosition,
@@ -58,6 +59,14 @@ function GamePage() {
           const response = await fetchGame(_gameId)
           restoreGame(response.game)
           handleGameIdChange(response.game.id)
+
+          try {
+            const savedMessages = await fetchGameMessages(_gameId)
+            restoreMessages(savedMessages)
+          } catch (error) {
+            console.error('Failed to load game messages:', error)
+            toast.error('Failed to load chat history')
+          }
 
         } catch (error) {
           toast.error('Failed to load game')

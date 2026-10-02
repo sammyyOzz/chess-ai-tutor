@@ -1,5 +1,5 @@
 import { apiFetch, errorMessage, planLimitError } from "@/api/http";
-import type { ComputerMoveRequest, ComputerMoveResponse, Difficulty, SavedGame } from "@/types";
+import type { ComputerMoveRequest, ComputerMoveResponse, Difficulty, Message, SavedGame } from "@/types";
 
 export async function createGame(difficulty: Difficulty): Promise<{ id: string }> {
   const res = await apiFetch("/games", {
@@ -20,6 +20,14 @@ export async function fetchGame(gameId: string): Promise<{ game: SavedGame }> {
     throw new Error("Failed to load game");
   }
   return { game: await res.json() };
+}
+
+export async function fetchGameMessages(gameId: string): Promise<Message[]> {
+  const res = await apiFetch(`/games/${gameId}/messages`);
+  if (!res.ok) {
+    throw new Error("Failed to load game messages");
+  }
+  return res.json();
 }
 
 export async function listGames(): Promise<{ games: SavedGame[] }> {

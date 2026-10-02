@@ -11,6 +11,7 @@ from api.api.rate_limit import engine_rate_limit
 from api.models.user import User
 from api.services import entitlements
 from api.services.game import IllegalMoveError, create_game, get_game, get_games, save_move, undo_move, redo_move, update_game, delete_game
+from api.services.game import get_game_messages
 
 
 logger = get_logger(__name__)
@@ -87,6 +88,21 @@ def fetch_game(
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
     return format_game(game)
+
+
+@game_router.get("/games/{game_id}/messages")
+def fetch_game_messages(
+    game_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    game = get_game(db, game_id, current_user.id)
+    if not game:
+        raise HTTPException(status_code=404, detail="Game not found")    
+
+    messages = get_game_messages(game_id)
+
+    return messages
 
 
 @game_router.post("/games/{game_id}/moves")

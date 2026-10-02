@@ -39,6 +39,7 @@ interface ChessContextType {
   resetGame: () => void;
   isComputerMoveLoading: boolean;
   restoreGame: (savedGame: SavedGame) => void;
+  restoreMessages: (savedMessages: Message[]) => void;
   undoLastMove: () => Promise<void>;
   redoLastMove: () => Promise<void>;
   canUndo: boolean;
@@ -511,7 +512,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     finalResponseRef.current = null
 
     try {
-      const messagesToSend = updatedMessages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
+      const messagesToSend = [userMessage]
+      // const messagesToSend = updatedMessages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
       
       await sendChatStream(
         {
@@ -580,7 +582,8 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     transcriptionRef.current = ''
 
     try {
-      const messagesToSend = messages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
+      const messagesToSend: Message[] = []
+      // const messagesToSend = messages.filter(msg => msg.content !== INITIAL_MESSAGE.content)
       
       await sendAudioChatStream(
         audioBlob,
@@ -690,6 +693,13 @@ export function ChessProvider({ children }: { children: ReactNode }) {
     endedGameRef.current = result ? savedGame.id : ''
   }
 
+  const restoreMessages = (savedMessages: Message[]) => {
+    setMessages([INITIAL_MESSAGE, ...savedMessages])
+    setStreamingContent('')
+    setDisplayedContent('')
+    setIsInitialMessageAnimating(false)
+  }
+
   /* Re-derived every render; the Chess instance is mutable, and chessPosition
      changing is what triggers that render. Allowed after game over too, so a
      player can take back the move that lost it. */
@@ -725,6 +735,7 @@ export function ChessProvider({ children }: { children: ReactNode }) {
         sidebarOpen,
         setSidebarOpen,
         restoreGame,
+        restoreMessages,
         undoLastMove,
         redoLastMove,
         canUndo,

@@ -8,6 +8,8 @@ from api.agents.tools import get_best_move, get_legal_moves, compare_moves, anal
 from api.agents.utils.utils import get_tool_descriptions
 from api.agents.utils.chess import fen_to_piece_map
 from api.agents.agents import move_agent, orchestrator_agent, tutor_agent
+from langgraph.checkpoint.postgres import PostgresSaver
+from api.core.config import config
 
 import json
 
@@ -161,68 +163,16 @@ workflow.add_conditional_edges(
 workflow.add_edge("move_agent_tool_node", "move_agent")
 workflow.add_edge("tutor_agent_tool_node", "tutor_agent")
 
-graph = workflow.compile()
+# graph = workflow.compile()
 
-
-def run_agents(query: str, game_state_fen: str, game_history: list[str]) -> dict:
-
-  content = {
-    "query": query,
-    "fen": game_state_fen,
-    "game_history": game_history,
-    "piece_map": fen_to_piece_map(game_state_fen)
-  }
-
-  content_as_string = json.dumps(content)
-
-  initial_state = {
-    "messages": [{
-      "role": "user", 
-      "content": f"{content_as_string}"
-    }],
-    "move_agent": {
-      "iteration": 0,
-      "final_answer": False,
-      "available_tools": move_agent_tool_descriptions,
-      "tool_calls": []   
-    },
-    "tutor_agent": {
-      "iteration": 0,
-      "final_answer": False,
-      "available_tools": tutor_agent_tool_descriptions,
-      "tool_calls": []   
-    },
-    "orchestrator_agent": {
-      "iteration": 0,
-      "final_answer": False,
-      "next_agent": "",
-      "plan": [],
-    },
-    "from_square": "",
-    "to_square": "",
-    "move_error": "",
-    "tutor_answer": "",
-    "main_answer": "",
-    "game_history": content["game_history"],
-  }
-
-  result = graph.invoke(initial_state)
-
-  return {
-    "from_square": result.get("from_square", ""),
-    "to_square": result.get("to_square", ""),
-    "move_error": result.get("move_error", ""),
-    "tutor_answer": result.get("tutor_answer", ""),
-    "main_answer": result.get("main_answer", ""),
-  }
 
 
 def run_agents_streaming(
     game_id: str,
-    query: str, 
-    game_state_fen: str, 
+    query: str,
+    game_state_fen: str,
     game_history: list[str],
-    transcription: str = "", 
+    transcription: str = "",
     conversation_history: List[Dict[str, str]] = None
   ):
   content = {
@@ -234,46 +184,15 @@ def run_agents_streaming(
 
   content_as_string = json.dumps(content)
 
-  messages = []
-
-  if conversation_history:
-    recent_history = conversation_history[:-1]
-    if len(recent_history) > 10:
-      recent_history = recent_history[-10:]
-    messages.extend(recent_history)
-
-  messages.append({
+  new_message = {
     "role": "user",
-    "content": f"{content_as_string}"
-  })
+    "content": content_as_string
+  }
 
-  initial_state = {
-    "messages": messages,
-    "move_agent": {
-      "iteration": 0,
-      "final_answer": False,
-      "available_tools": move_agent_tool_descriptions,
-      "tool_calls": []   
-    },
-    "tutor_agent": {
-      "iteration": 0,
-      "final_answer": False,
-      "available_tools": tutor_agent_tool_descriptions,
-      "tool_calls": []   
-    },
-    "orchestrator_agent": {
-      "iteration": 0,
-      "final_answer": False,
-      "next_agent": "",
-      "plan": [],
-    },
-    "from_square": "",
-    "to_square": "",
-    "move_error": "",
-    "tutor_answer": "",
-    "main_answer": "",
-    "game_history": content["game_history"],
-    "game_id": game_id
+  graph_config = {
+    "configurable": {
+      "thread_id": game_id
+    }
   }
 
   accumulated_state = {
@@ -284,146 +203,199 @@ def run_agents_streaming(
     "main_answer": ""
   }
 
-  # "custom" carries the tutor's answer tokens as they are generated; "updates"
-  # carries the per-node state changes the thoughts are built from. Asking for
-  # both makes each event arrive tagged with which one it is.
   # What already reached the client as it was written, so the tail below knows
   # what the user has read and does not send it a second time.
   streamed_parts = []
 
-  for mode, event in graph.stream(initial_state, stream_mode=["updates", "custom"]):
-    if mode == "custom":
-      if event.get("type") == "content":
-        streamed_parts.append(event.get("chunk", ""))
-      yield event
-      continue
+  with PostgresSaver.from_conn_string(config.DATABASE_URL) as checkpointer:
+    # checkpointer.setup()  # run ONCE (e.g. at app startup) to create the tables
 
-    for node_name, node_data in event.items():
-      # Whichever node produced a piece of the reply, keep it. The node that
-      # finalises owns the wording, so it is the one that wrote main_answer.
-      for key in accumulated_state:
-        if key in node_data:
-          accumulated_state[key] = node_data[key]
+    graph = workflow.compile(checkpointer=checkpointer)
 
-      if node_name == "orchestrator_agent":
-        orchestrator_data = node_data.get("orchestrator_agent", {})
-        next_agent = orchestrator_data.get("next_agent", "")
-        final_answer = orchestrator_data.get("final_answer", False)
+    messages = []
+    if conversation_history and checkpointer.get_tuple(graph_config) is None:
+      recent_history = conversation_history[:-1]
+      if len(recent_history) > 10:
+        recent_history = recent_history[-10:]
+      messages.extend(recent_history)
+    messages.append(new_message)
 
-        if final_answer:
-          yield {
-            "type": "thought",
-            "agent": "orchestrator_agent",
-            "content": "Finalizing response..."
-          }
-        elif next_agent:
-          yield {
-            "type": "thought",
-            "agent": "orchestrator_agent",
-            "content": f"Delegating to {next_agent.replace('_', ' ')}..."
-          }
-        else:
-          plan = orchestrator_data.get("plan", [])
-          if plan:
-            plan_str = " → ".join([p.get("agent", "").replace("_", " ") for p in plan])
+    initial_state = {
+      "messages": messages,
+      "move_agent": {
+        "iteration": 0,
+        "final_answer": False,
+        "available_tools": move_agent_tool_descriptions,
+        "tool_calls": []
+      },
+      "tutor_agent": {
+        "iteration": 0,
+        "final_answer": False,
+        "available_tools": tutor_agent_tool_descriptions,
+        "tool_calls": []
+      },
+      "orchestrator_agent": {
+        "iteration": 0,
+        "final_answer": False,
+        "next_agent": "",
+        "plan": [],
+      },
+      "from_square": "",
+      "to_square": "",
+      "move_error": "",
+      "tutor_answer": "",
+      "main_answer": "",
+      "game_history": content["game_history"],
+      "game_id": game_id
+    }
+
+    last_node = None
+
+    for mode, event in graph.stream(
+      initial_state,
+      config=graph_config,
+      stream_mode=["updates", "custom"],
+    ):
+      if mode == "custom":
+        if event.get("type") == "content":
+          streamed_parts.append(event.get("chunk", ""))
+        yield event
+        continue
+
+      for node_name, node_data in event.items():
+        last_node = node_name
+
+        for key in accumulated_state:
+          if key in node_data:
+            accumulated_state[key] = node_data[key]
+
+        if node_name == "orchestrator_agent":
+          orchestrator_data = node_data.get("orchestrator_agent", {})
+          next_agent = orchestrator_data.get("next_agent", "")
+          final_answer = orchestrator_data.get("final_answer", False)
+
+          if final_answer:
             yield {
               "type": "thought",
               "agent": "orchestrator_agent",
-              "content": f"Planning: {plan_str}"
+              "content": "Finalizing response..."
+            }
+          elif next_agent:
+            yield {
+              "type": "thought",
+              "agent": "orchestrator_agent",
+              "content": f"Delegating to {next_agent.replace('_', ' ')}..."
+            }
+          else:
+            plan = orchestrator_data.get("plan", [])
+            if plan:
+              plan_str = " → ".join([p.get("agent", "").replace("_", " ") for p in plan])
+              yield {
+                "type": "thought",
+                "agent": "orchestrator_agent",
+                "content": f"Planning: {plan_str}"
+              }
+            else:
+              yield {
+                "type": "thought",
+                "agent": "orchestrator_agent",
+                "content": "Analyzing your request..."
+              }
+
+        elif node_name == "move_agent":
+          move_data = node_data.get("move_agent", {})
+          tool_calls = move_data.get("tool_calls", [])
+          final_answer = move_data.get("final_answer", False)
+
+          if tool_calls:
+            tool_names = [tc.get("name", "") for tc in tool_calls]
+            yield {
+              "type": "thought",
+              "agent": "move_agent",
+              "content": f"Using tools: {', '.join(tool_names)}..."
+            }
+          elif final_answer:
+            yield {
+              "type": "thought",
+              "agent": "move_agent",
+              "content": "Move completed"
             }
           else:
             yield {
               "type": "thought",
-              "agent": "orchestrator_agent",
-              "content": "Analyzing your request..."
+              "agent": "move_agent",
+              "content": "Processing move..."
             }
 
-      elif node_name == "move_agent":
-        move_data = node_data.get("move_agent", {})
-        tool_calls = move_data.get("tool_calls", [])
-        final_answer = move_data.get("final_answer", False)
+        elif node_name == "tutor_agent":
+          tutor_data = node_data.get("tutor_agent", {})
+          tool_calls = tutor_data.get("tool_calls", [])
+          final_answer = tutor_data.get("final_answer", False)
 
-        if tool_calls:
-          tool_names = [tc.get("name", "") for tc in tool_calls]
+          if tool_calls:
+            tool_names = [tc.get("name", "") for tc in tool_calls]
+            yield {
+              "type": "thought",
+              "agent": "tutor_agent",
+              "content": f"Using tools: {', '.join(tool_names)}..."
+            }
+          elif final_answer:
+            yield {
+              "type": "thought",
+              "agent": "tutor_agent",
+              "content": "Analysis complete"
+            }
+          else:
+            yield {
+              "type": "thought",
+              "agent": "tutor_agent",
+              "content": "Analyzing position..."
+            }
+
+        elif node_name == "move_agent_tool_node":
           yield {
             "type": "thought",
             "agent": "move_agent",
-            "content": f"Using tools: {', '.join(tool_names)}..."
-          }
-        elif final_answer:
-          yield {
-            "type": "thought",
-            "agent": "move_agent",
-            "content": "Move completed"
-          }
-        else:
-          yield {
-            "type": "thought",
-            "agent": "move_agent",
-            "content": "Processing move..."
+            "content": "Executing move..."
           }
 
-      elif node_name == "tutor_agent":
-        tutor_data = node_data.get("tutor_agent", {})
-        tool_calls = tutor_data.get("tool_calls", [])
-        final_answer = tutor_data.get("final_answer", False)
-
-        if tool_calls:
-          tool_names = [tc.get("name", "") for tc in tool_calls]
+        elif node_name == "tutor_agent_tool_node":
           yield {
             "type": "thought",
             "agent": "tutor_agent",
-            "content": f"Using tools: {', '.join(tool_names)}..."
-          }
-        elif final_answer:
-          yield {
-            "type": "thought",
-            "agent": "tutor_agent",
-            "content": "Analysis complete"
-          }
-        else:
-          yield {
-            "type": "thought",
-            "agent": "tutor_agent",
-            "content": "Analyzing position..."
+            "content": "Retrieving analysis..."
           }
 
-      elif node_name == "move_agent_tool_node":
-        yield {
-          "type": "thought",
-          "agent": "move_agent",
-          "content": "Executing move..."
-        }
+    # The tutor's answer has already gone out token by token on the custom
+    # channel. Anything else is sent whole. Appending rather than replacing
+    # keeps the final answer equal to what the user actually read.
+    streamed_text = "".join(streamed_parts)
+    main_answer = accumulated_state["main_answer"]
 
-      elif node_name == "tutor_agent_tool_node":
-        yield {
-          "type": "thought",
-          "agent": "tutor_agent",
-          "content": "Retrieving analysis..."
-        }
+    if not main_answer:
+      accumulated_state["main_answer"] = streamed_text
+    elif main_answer != streamed_text:
+      addition = f"\n\n{main_answer}" if streamed_text else main_answer
+      accumulated_state["main_answer"] = streamed_text + addition
+      yield {
+        "type": "content",
+        "chunk": addition
+      }
 
-  # The tutor's answer has already gone out token by token on the custom
-  # channel. Anything else — a move confirmation, a refusal — is a sentence
-  # that no one waited on, so it goes out whole rather than being replayed as
-  # a typing animation.
-  #
-  # An agent that finishes after the tutor (the move its advice asked for)
-  # writes its own main_answer over the tutor's. Appending rather than
-  # replacing keeps the final answer equal to what the user actually read —
-  # the client renders main_answer as the message, so replacing it would erase
-  # the analysis they just watched arrive.
-  streamed_text = "".join(streamed_parts)
-  main_answer = accumulated_state["main_answer"]
-
-  if not main_answer:
-    accumulated_state["main_answer"] = streamed_text
-  elif main_answer != streamed_text:
-    addition = f"\n\n{main_answer}" if streamed_text else main_answer
-    accumulated_state["main_answer"] = streamed_text + addition
-    yield {
-      "type": "content",
-      "chunk": addition
-    }
+    # Save exactly what the user read into the thread, so the stored history
+    # matches what the client displayed. Must run while the checkpointer is open.
+    final_text = accumulated_state["main_answer"]
+    if final_text.strip() and last_node:
+      try:
+        graph.update_state(
+          graph_config,
+          {"messages": [{"role": "assistant", "content": final_text}]},
+          as_node=last_node,
+        )
+      except Exception:
+        import traceback
+        print(f"Failed to save final answer for game {game_id}")
+        traceback.print_exc()
 
   yield {
     "type": "final",
