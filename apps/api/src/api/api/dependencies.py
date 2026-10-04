@@ -21,6 +21,8 @@ def get_current_user(
 
   if not user or not user.is_active:
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+  if payload.get("auth_version", 0) != user.auth_version:
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
   return user
 

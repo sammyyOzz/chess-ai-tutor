@@ -14,6 +14,7 @@ from api.models.user import User
 from api.models.game import Game
 from api.models.payment import Payment
 from api.models.support_message import SupportMessage
+from api.models.password_reset_token import PasswordResetToken
 from sqlalchemy import create_engine
 from api.core.config import config as app_config
 

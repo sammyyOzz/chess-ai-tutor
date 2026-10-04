@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, Boolean, Enum
+from sqlalchemy import Column, String, DateTime, Boolean, Enum, Integer
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
@@ -31,6 +31,7 @@ class User(Base):
   google_sub = Column(String, unique=True, nullable=True, index=True)
   role = Column(Enum(UserRole), nullable=False, default=UserRole.user)
   is_active = Column(Boolean, default=True)
+  auth_version = Column(Integer, nullable=False, default=0, server_default="0")
   created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
   # ---- Billing -----------------------------------------------------------

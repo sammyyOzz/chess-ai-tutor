@@ -43,6 +43,12 @@ verify-migrations-to-head-sql:
 migrate-to-head:
 	docker compose exec api alembic -c ../alembic.ini upgrade head
 
+verify-prod-migrations-to-head-sql:
+	docker compose -f docker-compose.prod.yml exec api alembic -c ../alembic.ini upgrade head --sql
+
+migrate-prod-to-head:
+	docker compose -f docker-compose.prod.yml exec api alembic -c ../alembic.ini upgrade head
+
 restart-prod: # restarts prod without a rebuild, e.g. after editing .env
 	docker compose -f docker-compose.prod.yml up -d
 

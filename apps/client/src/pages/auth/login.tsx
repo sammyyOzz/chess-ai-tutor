@@ -79,7 +79,15 @@ function LoginPage() {
           </Field>
 
           <Field>
-            <FieldLabel className="text-gray-200">Password</FieldLabel>
+            <div className="flex items-center justify-between">
+              <FieldLabel className="text-gray-200">Password</FieldLabel>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <FieldContent>
               <Input
                 type="password"
