@@ -27,6 +27,7 @@ from api.core.logging import get_logger
 from api.core.redis import redis_client
 from api.models.game import Game
 from api.models.payment import Payment
+from api.models.support_message import SupportMessage
 from api.models.user import Plan, PlanInterval, User, UserRole
 from api.services import entitlements, paystack
 from api.services.chess import DIFFICULTY_LEVELS
@@ -707,6 +708,41 @@ def list_payments(
     "page_size": page_size,
     "filtered_gross": int(filtered_gross),
     "currency": config.PAYSTACK_CURRENCY,
+  }
+
+
+# ---------------------------------------------------------------------------
+# Support inbox
+# ---------------------------------------------------------------------------
+
+@admin_router.get("/support-messages")
+def list_support_messages(
+  db: Session = Depends(get_db),
+  page: int = Query(1, ge=1),
+  page_size: int = Query(25, ge=1, le=100),
+):
+  query = db.query(SupportMessage, User).join(User, SupportMessage.user_id == User.id)
+  total = query.order_by(None).count()
+  rows = (
+    query.order_by(SupportMessage.created_at.desc(), SupportMessage.id.desc())
+    .offset((page - 1) * page_size)
+    .limit(page_size)
+    .all()
+  )
+  return {
+    "messages": [
+      {
+        "id": str(message.id),
+        "subject": message.subject,
+        "message": message.message,
+        "created_at": message.created_at.isoformat(),
+        "user": {"id": str(user.id), "username": user.username, "email": user.email},
+      }
+      for message, user in rows
+    ],
+    "total": total,
+    "page": page,
+    "page_size": page_size,
   }
 
 

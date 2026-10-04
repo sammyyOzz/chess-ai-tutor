@@ -6,15 +6,18 @@ import App from './App'
 import { AuthProvider } from './context/auth-context'
 import { SubscriptionProvider } from './context/subscription-context'
 import { config } from './config'
+import { ErrorBoundary } from './components/error-boundary'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <GoogleOAuthProvider clientId={config.googleClientId}>
-      <AuthProvider>
-        <SubscriptionProvider>
-          <App />
-        </SubscriptionProvider>
-      </AuthProvider>
-    </GoogleOAuthProvider>
+    <ErrorBoundary>
+      <GoogleOAuthProvider clientId={config.googleClientId}>
+        <AuthProvider>
+          <SubscriptionProvider>
+            <App />
+          </SubscriptionProvider>
+        </AuthProvider>
+      </GoogleOAuthProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 )

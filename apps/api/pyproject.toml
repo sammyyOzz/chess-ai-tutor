@@ -58,6 +58,9 @@ shared = { workspace = true }
 [tool.hatch.build.targets.wheel]
 packages = ["src/api"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"src/api/email_templates/password_reset.html" = "api/email_templates/password_reset.html"
+
 [tool.hatch.build.targets.sdist]
 include = [
     "src/",

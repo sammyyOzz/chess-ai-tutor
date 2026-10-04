@@ -20,6 +20,20 @@ class Config(BaseSettings):
     REDIS_PORT: int = 6379
 
     # ================================
+    # EMAIL
+    # ================================
+    SMTP_HOST: str = "smtp.resend.com"
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = "resend"
+    SMTP_PASSWORD: str = ""
+    MAIL_FROM: str = "The Chess Tutor <support@thechesstutor.com>"
+
+    # ================================
+    # CLIENT
+    # ================================
+    VITE_SITE_URL: str = "http://localhost:5173"
+
+    # ================================
     # JWT
     # ================================
     JWT_SECRET: str

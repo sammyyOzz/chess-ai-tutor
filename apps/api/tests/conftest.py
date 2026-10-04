@@ -95,7 +95,7 @@ def clean_tables(engine):
     """Each test starts from an empty database."""
     yield
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE payments, games, users RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE password_reset_tokens, support_messages, payments, games, users RESTART IDENTITY CASCADE"))
 
 
 @pytest.fixture
