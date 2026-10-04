@@ -200,7 +200,8 @@ def test_password_reset_email_is_multipart(monkeypatch):
     assert {"text/plain", "text/html"} <= parts
     html_part = next(part for part in sent[0].walk() if part.get_content_type() == "text/html")
     html_body = html_part.get_content()
-    assert "background-color:#05070f" in html_body
+    assert "background-color:#ffffff" in html_body
+    assert "background-color:#0e111d" in html_body
     assert "Reset password" in html_body
     assert "https://thechesstutor.com/reset-password?token=secret" in html_body
     assert "{{ reset_url }}" not in html_body
