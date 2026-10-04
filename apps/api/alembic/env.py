@@ -13,6 +13,7 @@ from api.core.database import Base
 from api.models.user import User
 from api.models.game import Game
 from api.models.payment import Payment
+from api.models.support_message import SupportMessage
 from sqlalchemy import create_engine
 from api.core.config import config as app_config
 
@@ -49,7 +50,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
+    url = app_config.DATABASE_URL
     context.configure(
         url=url,
         target_metadata=target_metadata,

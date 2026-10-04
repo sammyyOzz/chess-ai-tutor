@@ -65,6 +65,14 @@ export interface AdminPayment {
   created_at: string
 }
 
+export interface SupportMessage {
+  id: string
+  subject: string
+  message: string
+  created_at: string
+  user: { id: string; username: string; email: string }
+}
+
 export interface Overview {
   users: {
     total: number

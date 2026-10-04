@@ -10,6 +10,7 @@ import GamesPage from '@/pages/games'
 import GameDetailPage from '@/pages/game-detail'
 import PaymentsPage from '@/pages/payments'
 import SystemPage from '@/pages/system'
+import SupportPage from '@/pages/support'
 
 function App() {
   return (
@@ -29,6 +30,7 @@ function App() {
             <Route path="/games/:id" element={<GameDetailPage />} />
             <Route path="/payments" element={<PaymentsPage />} />
             <Route path="/system" element={<SystemPage />} />
+            <Route path="/support" element={<SupportPage />} />
           </Route>
         </Routes>
       </AuthProvider>

@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Users,
   X,
 } from 'lucide-react'
@@ -18,6 +19,7 @@ const NAV = [
   { to: '/users', label: 'Users', icon: Users, end: false },
   { to: '/games', label: 'Games', icon: Gamepad2, end: false },
   { to: '/payments', label: 'Revenue', icon: CreditCard, end: false },
+  { to: '/support', label: 'Support', icon: MessageSquare, end: false },
   { to: '/system', label: 'System', icon: Activity, end: false },
 ]
 

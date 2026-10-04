@@ -7,6 +7,7 @@ import type {
   Breakdown,
   Overview,
   SystemStatus,
+  SupportMessage,
   Timeseries,
   UserDetail,
 } from '@/types'
@@ -92,3 +93,8 @@ export const listPayments = (query: PaymentQuery) =>
   }>(`/admin/payments${qs(query as Record<string, string | number | undefined>)}`)
 
 export const getSystem = () => api<SystemStatus>('/admin/system')
+
+export const listSupportMessages = (page: number, pageSize = 25) =>
+  api<{ messages: SupportMessage[]; total: number; page: number; page_size: number }>(
+    `/admin/support-messages${qs({ page, page_size: pageSize })}`
+  )
