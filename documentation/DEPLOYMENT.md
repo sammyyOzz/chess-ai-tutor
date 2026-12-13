@@ -230,9 +230,71 @@ git pull
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
+**On a server that shares a front proxy** (see [Sharing the server with other apps](#sharing-the-server-with-other-apps)), which is how thechesstutor.com runs now, leave out `-f docker-compose.prod.yml`:
+
+```bash
+docker compose up -d --build
+```
+
+`.env` then selects the compose files. With `-f docker-compose.prod.yml`, Caddy would try to take port 80 from the front proxy and fail. The sites would stay up, but the command would report an error. Other commands below that use `-f docker-compose.prod.yml` (`ps`, `logs`, `exec`, `down`) work either way.
+
 That rebuilds whatever changed, restarts those containers, and runs any new database migrations on the way up. Containers that did not change are left alone. Expect a few seconds of downtime while the API restarts.
 
 **Editing `.env` requires the same command.** If you changed a `VITE_` variable, the `--build` is what makes it take effect, because Vite bakes those into the frontend bundle at build time. A plain `restart` would keep the old values.
+
+## Sharing the server with other apps
+
+Only one program can listen on ports 80 and 443. To host other sites on the same VPS, run one front proxy that owns those ports and handles HTTPS for every domain. Each app keeps its own Caddy as an internal router, with no published ports, on a shared Docker network called `web`:
+
+```
+internet ─► front Caddy (80/443, every certificate)
+              ├─► chess-proxy:80 ─► client / api / admin   (this app)
+              └─► other-proxy:80 ─► ...                    (another app)
+```
+
+Only the proxies join `web`, so the apps can't reach each other's databases or services. On the thechesstutor.com server, the front proxy is in `/home/webproxy/proxy`, under its own user.
+
+To set this app up that way:
+
+1. Create the network once: `docker network create web`.
+2. Replace the Caddyfile with the internal one, and put your domain in it (four places):
+
+   ```bash
+   cp Caddyfile Caddyfile.bak
+   cp Caddyfile.shared-proxy Caddyfile
+   nano Caddyfile
+   ```
+
+3. Add this line to `.env`, so that plain `docker compose` uses `docker-compose.shared-proxy.yml` too:
+
+   ```
+   COMPOSE_FILE=docker-compose.prod.yml:docker-compose.shared-proxy.yml
+   ```
+
+4. In the front proxy's Caddyfile, send this app's domains to it:
+
+   ```
+   thechesstutor.com, www.thechesstutor.com, api.thechesstutor.com, admin.thechesstutor.com {
+   	reverse_proxy chess-proxy:80
+   }
+   ```
+
+5. Restart Caddy here, then reload the front proxy (from its folder):
+
+   ```bash
+   docker compose up -d --no-deps caddy                                 # here
+   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile   # in the front proxy's folder
+   ```
+
+To move an app that already serves HTTPS itself, copy its certificates into the front proxy's data volume first, so none are re-issued. For example, from the front proxy's folder:
+
+```bash
+docker run --rm -v chess-ai-tutor_caddy_data:/from:ro -v proxy_caddy_data:/to caddy:2-alpine cp -a /from/. /to/
+```
+
+The internal Caddy trusts `X-Forwarded-For` and `X-Forwarded-Proto` only from Docker-internal addresses, so the API still sees each visitor's IP and that the request came over HTTPS.
+
+To go back to a single app on the server: restore `Caddyfile.bak`, remove the `COMPOSE_FILE` line, stop the front proxy, and run `docker compose -f docker-compose.prod.yml up -d --no-deps caddy`.
 
 ## Backups
 

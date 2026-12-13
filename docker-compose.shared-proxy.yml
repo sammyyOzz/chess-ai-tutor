@@ -1,0 +1,23 @@
+# For a server where a front proxy, not this app, owns ports 80 and 443 (because other sites
+# run there too). This app's Caddy then publishes nothing and serves plain HTTP on the shared
+# Docker network "web" as chess-proxy:80; the front proxy handles HTTPS and forwards this
+# app's domains to it. Only Caddy joins "web", so other apps can't reach the API or database.
+#
+# Select it in .env, then run plain "docker compose ..." (an explicit -f docker-compose.prod.yml
+# would skip this file, and Caddy would try to take port 80 again):
+#   COMPOSE_FILE=docker-compose.prod.yml:docker-compose.shared-proxy.yml
+#
+# Use Caddyfile.shared-proxy as the Caddyfile. See "Sharing the server with other apps" in
+# documentation/DEPLOYMENT.md.
+
+services:
+  caddy:
+    ports: !reset []
+    networks:
+      chess_network:
+      web:
+        aliases: [chess-proxy]
+
+networks:
+  web:
+    external: true
