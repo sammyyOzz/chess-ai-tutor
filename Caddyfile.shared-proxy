@@ -1,0 +1,27 @@
+# The Caddyfile to use behind a front proxy (docker-compose.shared-proxy.yml). The front
+# proxy handles HTTPS and forwards these domains here, so this Caddy serves plain HTTP inside
+# Docker and gets no certificates. Copy it over Caddyfile on the server and replace
+# example.com with your domain (four places).
+
+{
+	servers {
+		# Keep the visitor's IP and the https scheme set by the front proxy
+		# (X-Forwarded-For/-Proto); only Docker-internal addresses are trusted.
+		trusted_proxies static private_ranges
+	}
+}
+
+# The app players use.
+http://example.com, http://www.example.com {
+	reverse_proxy client:80
+}
+
+# The API. Streaming (the tutor's replies) works without extra configuration.
+http://api.example.com {
+	reverse_proxy api:8000
+}
+
+# The operations panel.
+http://admin.example.com {
+	reverse_proxy admin:80
+}

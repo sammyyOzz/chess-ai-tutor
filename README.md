@@ -146,7 +146,10 @@ creating the plans, the webhook, and what happens on a renewal or a cancel.
 clean server to a live site: a $5 VPS, the Namecheap DNS records, HTTPS,
 backups, and how to ship a change afterwards. It runs
 [`docker-compose.prod.yml`](docker-compose.prod.yml) and the
-[`Caddyfile`](Caddyfile), both in the repo root.
+[`Caddyfile`](Caddyfile), both in the repo root. To share the server with other sites
+behind one front proxy, it also covers
+[`docker-compose.shared-proxy.yml`](docker-compose.shared-proxy.yml) and
+[`Caddyfile.shared-proxy`](Caddyfile.shared-proxy).
 
 Compose runs the development images: Vite's dev server and the API with
 `--reload`. All three Dockerfiles also have a production stage — the two
